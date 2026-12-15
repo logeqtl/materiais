@@ -1,6 +1,6 @@
 {
-  "version": "1.0.2",
-  "published_at": "2026-12-15T14:23:19+00:00",
+  "version": "1.0.3",
+  "published_at": "2026-12-15T16:37:46+00:00",
   "notes": [
     "Atualização automática de arquivos do aplicativo"
   ],
@@ -164,8 +164,8 @@
     {
       "path": "templates/index.html",
       "source": "templates/index.html",
-      "sha256": "3a1bfbc48b132de5dc7f31b3c5785f630e2fb16b3f41ebe241727b6e4330c53e",
-      "size": 168381
+      "sha256": "83285a9e057cfee406a5ae170533b294abadad7378f1f0d797c7c66e96f816bd",
+      "size": 168360
     },
     {
       "path": "templates/solicitar.ico",
