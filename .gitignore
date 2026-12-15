@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Dados operacionais locais
+dados/
+json/
+historico/
+atd/
+iqy/
+log/
+backups/
+backup/
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+*.csv
+*.xlsx
+*.xls
+*.xlsm
+*.log
+TEMP.xlsx
+
+# Segredos e credenciais
+.env
+.env.*
+*.token
+*.key
+*.pem
+credentials.json
+token.json
+
+# Arquivos temporários do Windows
+Thumbs.db
+desktop.ini
+*.tmp
+*.bak
