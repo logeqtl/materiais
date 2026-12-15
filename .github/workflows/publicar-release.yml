@@ -1,0 +1,90 @@
+name: Publicar pacote de instalação inicial
+
+on:
+  push:
+    paths:
+      - "bootstrap/PUBLICAR_RELEASE_V1.0.1.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obter branch principal
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Conferir manifesto
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          m = json.loads(Path("atualizacoes/manifest.json").read_text(encoding="utf-8"))
+          if m.get("version") != "1.0.1":
+              raise SystemExit("O manifesto não está na versão 1.0.1.")
+          paths = {x.get("path") for x in m.get("files", [])}
+          required = {"static/atualizacao.js", "templates/index.html", "modulos/mod_atualizacao.py", "py/atualizador.py"}
+          if not required.issubset(paths):
+              raise SystemExit("O manifesto não contém todos os componentes do atualizador.")
+          PY
+
+      - name: Montar pacote inicial sem dados locais
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import zipfile
+
+          raiz = Path(".")
+          destino = Path("dist/SOLICITACAO_MATERIAIS_BOOTSTRAP_1.0.1.zip")
+          destino.parent.mkdir(parents=True, exist_ok=True)
+          arquivos = []
+
+          for pasta in ("modulos", "py", "static", "templates"):
+              for item in (raiz / pasta).rglob("*"):
+                  if not item.is_file() or item.is_symlink():
+                      continue
+                  relativo = item.as_posix()
+                  if relativo == "py/mro.py" or "__pycache__" in item.parts:
+                      continue
+                  if item.suffix.lower() in {".pyc", ".pyo"}:
+                      continue
+                  arquivos.append(item)
+
+          for nome in (
+              "solicitar.vbs", "instalar_dependencias.bat",
+              "README.md", "README_PUBLICACAO.md",
+              "atualizacoes/manifest.json",
+          ):
+              item = raiz / nome
+              if item.is_file():
+                  arquivos.append(item)
+
+          with zipfile.ZipFile(destino, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+              for item in sorted(set(arquivos), key=lambda p: p.as_posix()):
+                  z.write(item, item.as_posix())
+
+          with zipfile.ZipFile(destino) as z:
+              nomes = set(z.namelist())
+              if "py/mro.py" in nomes or any(n.startswith(("dados/", "historico/", "backup/", "log/")) for n in nomes):
+                  raise SystemExit("O pacote contém arquivos locais protegidos.")
+              if "atualizacoes/manifest.json" not in nomes:
+                  raise SystemExit("O manifesto não foi incluído no pacote.")
+          print(f"Pacote 1.0.1 criado: {destino.stat().st_size} bytes.")
+          PY
+
+      - name: Publicar Release v1.0.1
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.1
+          name: Solicitação de Materiais 1.0.1
+          body: |
+            Atualização visual do indicador de novas versões.
+
+            O botão ATUALIZAR agora utiliza uma bolinha laranja de 9 px, pulsante e posicionada no canto superior direito do ícone. A bolinha aparece somente quando há arquivos diferentes no manifesto.
+
+            Para instalações existentes, os arquivos são entregues pelo atualizador incremental. Este ZIP é destinado à instalação inicial.
+          files: dist/SOLICITACAO_MATERIAIS_BOOTSTRAP_1.0.1.zip
+          make_latest: true

@@ -9,10 +9,10 @@ Manifesto público:
 
 O pacote inicial permanente está na Release:
 
-https://github.com/logeqtl/materiais/releases/tag/v1.0.0
+https://github.com/logeqtl/materiais/releases/tag/v1.0.1
 
 Arquivo:
-`SOLICITACAO_MATERIAIS_BOOTSTRAP_1.0.0.zip`
+`SOLICITACAO_MATERIAIS_BOOTSTRAP_1.0.1.zip`
 
 Para ativar o atualizador em uma instalação existente, feche o aplicativo, extraia o ZIP na pasta do `solicitar.vbs` e permita substituir os arquivos do aplicativo. Não apague as pastas locais.
 

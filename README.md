@@ -5,10 +5,10 @@ Repositório oficial do aplicativo SOLICITAÇÃO DE MATERIAIS.
 ## Versão publicada
 
 - Branch oficial: `main`
-- Versão inicial: `1.0.0`
+- Versão inicial: `1.0.1`
 - Manifesto: [atualizacoes/manifest.json](atualizacoes/manifest.json)
-- Release e pacote de instalação: https://github.com/logeqtl/materiais/releases/tag/v1.0.0
-- Download direto: https://github.com/logeqtl/materiais/releases/download/v1.0.0/SOLICITACAO_MATERIAIS_BOOTSTRAP_1.0.0.zip
+- Release e pacote de instalação: https://github.com/logeqtl/materiais/releases/tag/v1.0.1
+- Download direto: https://github.com/logeqtl/materiais/releases/download/v1.0.1/SOLICITACAO_MATERIAIS_BOOTSTRAP_1.0.1.zip
 
 ## Primeira instalação ou ativação do atualizador
 
