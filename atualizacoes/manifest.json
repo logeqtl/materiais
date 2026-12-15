@@ -1,8 +1,8 @@
 {
-  "version": "1.0.1",
-  "published_at": "2026-12-15T14:10:46+00:00",
+  "version": "1.0.2",
+  "published_at": "2026-12-15T14:23:19+00:00",
   "notes": [
-    "Indicador visual de atualização disponível no menu, com ponto laranja compacto e pulsante."
+    "Atualização automática de arquivos do aplicativo"
   ],
   "files": [
     {
@@ -152,8 +152,8 @@
     {
       "path": "static/operacao.css",
       "source": "static/operacao.css",
-      "sha256": "41d8aabf1368683f377d12e66d6c5d5aa38cb81cfe601c22485d7e3357758ae6",
-      "size": 19199
+      "sha256": "74f00ca3bc1dd29129120eb9d76965e18f5d772412f01a55af3ddc53475235f6",
+      "size": 19276
     },
     {
       "path": "static/operacao.js",
