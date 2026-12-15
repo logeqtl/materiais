@@ -2,29 +2,27 @@
 
 Repositório oficial do aplicativo SOLICITAÇÃO DE MATERIAIS.
 
-## Versão publicada
+## Versão atual
 
-- Branch oficial: `main`
-- Versão inicial: `1.0.1`
+- Versão publicada: `1.0.1`
 - Manifesto: [atualizacoes/manifest.json](atualizacoes/manifest.json)
-- Release e pacote de instalação: https://github.com/logeqtl/materiais/releases/tag/v1.0.1
-- Download direto: https://github.com/logeqtl/materiais/releases/download/v1.0.1/SOLICITACAO_MATERIAIS_BOOTSTRAP_1.0.1.zip
+- Instalação inicial: [Release 1.0.1](https://github.com/logeqtl/materiais/releases/tag/v1.0.1)
 
-## Primeira instalação ou ativação do atualizador
+## Como publicar uma atualização
 
-1. Feche o aplicativo.
-2. Baixe o ZIP da Release.
-3. Extraia o conteúdo na pasta em que está o arquivo `solicitar.vbs`.
-4. Confirme a substituição dos arquivos do aplicativo, sem apagar as pastas locais.
+Não é necessário executar comandos nem editar o arquivo JSON.
 
-O pacote inicial instala os componentes do atualizador. Ele não contém históricos, cadastros, bancos de dados ou arquivos operacionais locais.
+1. Envie os arquivos novos e substitua os modificados nas pastas correspondentes: `modulos/`, `py/`, `static/` ou `templates/`.
+2. Faça o commit diretamente na branch `main`.
+3. O GitHub Actions calcula os hashes, aumenta automaticamente a versão e atualiza `atualizacoes/manifest.json`.
+4. Quando a execução terminar com sucesso, a atualização estará disponível para os computadores.
 
-## Atualizações seguintes
+A versão segue o formato MAJOR.MINOR.PATCH. Nas atualizações comuns, o GitHub aumenta automaticamente o último número: por exemplo, `1.0.1` para `1.0.2`.
 
-Ao abrir o aplicativo, ele consulta o manifesto público. Quando encontrar diferenças, sinaliza a atualização disponível. O usuário pode conferir os arquivos e selecionar **BAIXAR E INSTALAR**.
+## Atualização nos computadores
 
-Depois da instalação inicial, o aplicativo baixa somente os arquivos cujo SHA-256 mudou. Não baixa novamente o ZIP da Release.
+O aplicativo consulta o manifesto e sinaliza quando existem arquivos diferentes. O usuário escolhe quando baixar e instalar. Só os arquivos novos ou modificados são baixados.
 
-## Proteção de dados locais
+## Arquivos locais protegidos
 
-O atualizador só aceita arquivos de `modulos/`, `py/`, `static/`, `templates/` e os arquivos de inicialização autorizados na raiz. Pastas de dados, históricos, planilhas, logs, backups, credenciais, configurações pessoais e `py/mro.py` ficam fora da distribuição.
+O processo não publica nem substitui dados, históricos, bancos de dados, planilhas, logs, backups, credenciais, configurações pessoais ou `py/mro.py`.

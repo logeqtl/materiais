@@ -1,30 +1,129 @@
-name: Publicar manifesto de atualização incremental
+name: Atualizar manifesto automaticamente
 
 on:
   push:
+    branches:
+      - main
     paths:
-      - "bootstrap/PUBLICAR_VERSAO_1.0.1.txt"
+      - "modulos/**"
+      - "py/**"
+      - "!py/mro.py"
+      - "!py/**/__pycache__/**"
+      - "!py/**/*.pyc"
+      - "!py/**/*.pyo"
+      - "static/**"
+      - "templates/**"
+      - "solicitar.vbs"
+      - "instalar_dependencias.bat"
 
 permissions:
   contents: write
+
+concurrency:
+  group: publicar-manifesto-main
+  cancel-in-progress: false
 
 jobs:
   publicar:
     runs-on: ubuntu-latest
     steps:
-      - name: Obter branch principal
+      - name: Baixar a versão mais recente do projeto
         uses: actions/checkout@v4
         with:
           ref: main
+          fetch-depth: 0
 
-      - name: Gerar manifesto completo da versão 1.0.1
-        run: |
-          python py/publicar_atualizacao.py 1.0.1 --note "Indicador visual de atualização disponível no menu, com ponto laranja compacto e pulsante."
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
-      - name: Publicar manifesto
+      - name: Atualizar versão e manifesto automaticamente
+        shell: bash
+        env:
+          MENSAGEM_COMMIT: \${{ github.event.head_commit.message }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add atualizacoes/manifest.json
-          git commit -m "Publicar manifesto de atualização 1.0.1"
-          git push origin HEAD:main
+          set -euo pipefail
+
+          for tentativa in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard origin/main
+
+            # Se o manifesto já representa exatamente todos os arquivos atuais,
+            # não cria uma segunda versão desnecessária.
+            if python - <<'PY'
+          import hashlib
+          import json
+          import sys
+          from pathlib import Path
+
+          raiz = Path(".")
+          manifesto_path = raiz / "atualizacoes" / "manifest.json"
+          if not manifesto_path.is_file():
+              sys.exit(1)
+
+          manifesto = json.loads(manifesto_path.read_text(encoding="utf-8"))
+          publicados = {
+              item.get("path"): item.get("sha256")
+              for item in manifesto.get("files", [])
+          }
+
+          atuais = {}
+          for pasta in ("modulos", "py", "static", "templates"):
+              base = raiz / pasta
+              if not base.exists():
+                  continue
+              for arquivo in base.rglob("*"):
+                  if not arquivo.is_file() or arquivo.is_symlink():
+                      continue
+                  relativo = arquivo.relative_to(raiz).as_posix()
+                  if relativo == "py/mro.py" or "__pycache__" in arquivo.parts:
+                      continue
+                  if arquivo.suffix in {".pyc", ".pyo"}:
+                      continue
+                  atuais[relativo] = hashlib.sha256(arquivo.read_bytes()).hexdigest()
+
+          for nome in ("solicitar.vbs", "instalar_dependencias.bat"):
+              arquivo = raiz / nome
+              if arquivo.is_file():
+                  atuais[nome] = hashlib.sha256(arquivo.read_bytes()).hexdigest()
+
+          sys.exit(0 if atuais == publicados else 1)
+          PY
+            then
+              echo "O manifesto já está atualizado. Nenhuma nova versão é necessária."
+              exit 0
+            fi
+
+            NOVA_VERSAO="$(python - <<'PY'
+          import json
+          from pathlib import Path
+
+          manifesto = json.loads(Path("atualizacoes/manifest.json").read_text(encoding="utf-8"))
+          partes = [int(x) for x in str(manifesto["version"]).split(".")]
+          if len(partes) != 3:
+              raise SystemExit("A versão atual do manifesto não está no formato MAJOR.MINOR.PATCH.")
+          partes[2] += 1
+          print(".".join(str(x) for x in partes))
+          PY
+          )"
+
+            NOTA="$(printf '%s' "\${MENSAGEM_COMMIT:-Atualização do aplicativo}" | head -n 1 | cut -c1-180)"
+            python py/publicar_atualizacao.py "$NOVA_VERSAO" --note "$NOTA"
+
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add atualizacoes/manifest.json
+            git commit -m "Atualizar manifesto automaticamente para $NOVA_VERSAO"
+
+            if git push origin HEAD:main; then
+              echo "Manifesto $NOVA_VERSAO publicado com sucesso."
+              exit 0
+            fi
+
+            echo "A branch main recebeu outra alteração. Recalculando manifesto..."
+            sleep 2
+          done
+
+          echo "Não foi possível publicar o manifesto após cinco tentativas."
+          exit 1
