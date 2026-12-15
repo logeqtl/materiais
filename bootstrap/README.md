@@ -1,7 +1,8 @@
-# Pacote inicial
+# Área técnica de publicação inicial
 
-Esta pasta recebe uma única vez o arquivo `SOLICITACAO_MATERIAIS_ATUALIZADOR_1.0.0.zip`.
+O pacote oficial de instalação não deve ser enviado manualmente para esta pasta.
 
-Ao enviar esse ZIP para a branch `main`, o workflow `Importar pacote inicial do aplicativo` valida os caminhos, hashes e tamanhos declarados no manifesto, extrai os arquivos aprovados para a raiz e remove o ZIP.
+A versão inicial `1.0.0` e seu ZIP estão publicados na página de Releases:
+https://github.com/logeqtl/materiais/releases/tag/v1.0.0
 
-O ZIP é apenas a carga inicial. O atualizador instalado consulta o `atualizacoes/manifest.json` e baixa individualmente somente os arquivos alterados.
+O arquivo `GERAR_MANIFESTO.txt` é apenas um marcador técnico usado pelo workflow de publicação inicial. Não coloque aqui dados operacionais, planilhas, históricos, credenciais ou arquivos particulares.

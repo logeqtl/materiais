@@ -2,19 +2,29 @@
 
 Repositório oficial do aplicativo SOLICITAÇÃO DE MATERIAIS.
 
-## Distribuição e atualizações
+## Versão publicada
 
 - Branch oficial: `main`
-- Versão inicial preparada: `1.0.0`
-- Manifesto: `atualizacoes/manifest.json`
-- URL pública do manifesto: `https://raw.githubusercontent.com/logeqtl/materiais/main/atualizacoes/manifest.json`
+- Versão inicial: `1.0.0`
+- Manifesto: [atualizacoes/manifest.json](atualizacoes/manifest.json)
+- Release e pacote de instalação: https://github.com/logeqtl/materiais/releases/tag/v1.0.0
+- Download direto: https://github.com/logeqtl/materiais/releases/download/v1.0.0/SOLICITACAO_MATERIAIS_BOOTSTRAP_1.0.0.zip
 
-O cliente compara hashes SHA-256 e baixa somente os arquivos alterados. Históricos, cadastros, dados operacionais, logs, credenciais e configurações locais não fazem parte da distribuição pública.
+## Primeira instalação ou ativação do atualizador
 
-## Carga inicial do código
+1. Feche o aplicativo.
+2. Baixe o ZIP da Release.
+3. Extraia o conteúdo na pasta em que está o arquivo `solicitar.vbs`.
+4. Confirme a substituição dos arquivos do aplicativo, sem apagar as pastas locais.
 
-Uma única vez, o mantenedor deve enviar `SOLICITACAO_MATERIAIS_ATUALIZADOR_1.0.0.zip` para a pasta `bootstrap/` nesta branch. A ação do GitHub `Importar pacote inicial do aplicativo` valida o ZIP, confere os arquivos citados no manifesto, extrai somente os caminhos permitidos para a raiz e remove o arquivo temporário. Depois dessa carga inicial, as próximas versões podem ser publicadas com `python py/publicar_atualizacao.py` e commits normais na `main`.
+O pacote inicial instala os componentes do atualizador. Ele não contém históricos, cadastros, bancos de dados ou arquivos operacionais locais.
+
+## Atualizações seguintes
+
+Ao abrir o aplicativo, ele consulta o manifesto público. Quando encontrar diferenças, sinaliza a atualização disponível. O usuário pode conferir os arquivos e selecionar **BAIXAR E INSTALAR**.
+
+Depois da instalação inicial, o aplicativo baixa somente os arquivos cujo SHA-256 mudou. Não baixa novamente o ZIP da Release.
 
 ## Proteção de dados locais
 
-O processo de importação e o atualizador não incluem nem substituem banco de histórico, dados, cadastros, planilhas, logs, backups, credenciais, configurações pessoais ou `py/mro.py`.
+O atualizador só aceita arquivos de `modulos/`, `py/`, `static/`, `templates/` e os arquivos de inicialização autorizados na raiz. Pastas de dados, históricos, planilhas, logs, backups, credenciais, configurações pessoais e `py/mro.py` ficam fora da distribuição.

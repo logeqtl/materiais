@@ -1,40 +1,46 @@
-# SOLICITAÇÃO DE MATERIAIS — publicação e atualização
+# SOLICITAÇÃO DE MATERIAIS | Publicação e atualização
 
 Repositório oficial: https://github.com/logeqtl/materiais
 
-O aplicativo consulta o manifesto público:
-
+Manifesto público:
 `https://raw.githubusercontent.com/logeqtl/materiais/main/atualizacoes/manifest.json`
 
-## Primeira publicação
+## Pacote inicial
 
-1. Baixe o pacote inicial `SOLICITACAO_MATERIAIS_ATUALIZADOR_1.0.0.zip`.
-2. Envie esse ZIP uma única vez para a pasta `bootstrap/` na branch `main`.
-3. O GitHub Actions `Importar pacote inicial do aplicativo` será disparado. Ele valida os caminhos, verifica o SHA-256 e o tamanho de cada arquivo listado no manifesto, extrai os arquivos autorizados para a raiz e remove o ZIP.
-4. Confirme no histórico de Actions que a execução terminou com sucesso e que `atualizacoes/manifest.json` está publicado.
+O pacote inicial permanente está na Release:
 
-**O aplicativo instalado não baixa esse ZIP.** Após a carga inicial, ele consulta somente o manifesto e baixa individualmente, pela URL raw do GitHub, os arquivos cujo SHA-256 local difere do manifesto.
+https://github.com/logeqtl/materiais/releases/tag/v1.0.0
+
+Arquivo:
+`SOLICITACAO_MATERIAIS_BOOTSTRAP_1.0.0.zip`
+
+Para ativar o atualizador em uma instalação existente, feche o aplicativo, extraia o ZIP na pasta do `solicitar.vbs` e permita substituir os arquivos do aplicativo. Não apague as pastas locais.
+
+**Esse ZIP é necessário somente uma vez por instalação.** O aplicativo instalado não baixa outro ZIP para as próximas versões.
 
 ## Publicar versões futuras
 
-1. Faça as alterações no código na raiz do repositório.
-2. Execute `python py/publicar_atualizacao.py 1.0.1 --note "Descreva a melhoria"`.
+1. Faça as alterações nos arquivos de código na raiz do repositório.
+2. Execute o gerador a partir da raiz, usando uma versão maior que a publicada:
+
+   `python py/publicar_atualizacao.py 1.0.1 --note "Descreva a melhoria"`
+
 3. Revise `atualizacoes/manifest.json`.
 4. Envie os arquivos alterados e o manifesto juntos em um commit na branch `main`.
 
-O manifesto mantém a lista completa dos arquivos distribuíveis, não somente os alterados no último lançamento. Assim, computadores que pulem versões também chegam à mais recente. O cliente baixa apenas arquivos cujo SHA-256 local seja diferente do publicado.
+O manifesto contém a lista completa dos arquivos distribuíveis, não apenas os arquivos alterados na última versão. Assim, computadores que pulem versões também conseguem chegar à versão mais recente. O cliente compara SHA-256 e baixa somente arquivos diferentes.
 
 ## Caminhos distribuíveis
 
-- `modulos/`, `py/` (exceto `py/mro.py`), `static/` e `templates/`.
-- Na raiz: `solicitar.vbs` e `instalar_dependencias.bat`.
+- Pastas: `modulos/`, `py/` (exceto `py/mro.py`), `static/` e `templates/`.
+- Raiz: `solicitar.vbs` e `instalar_dependencias.bat`.
 
-## Dados que permanecem locais
+## Conteúdo sempre local
 
-Históricos e SQLite, pastas `dados/`, `json/`, `txt/`, `log/`, `atd/`, `iqy/`, `edge/`, backups, credenciais, configurações pessoais e `py/mro.py` não são publicados nem substituídos.
+Não publicar nem substituir dados operacionais, históricos, bancos SQLite, cadastros, planilhas, logs, backups, credenciais, configurações pessoais ou `py/mro.py`.
+
+O arquivo `py/mro.py` pode permanecer na instalação local, mas não deve ser colocado no repositório público nem no manifesto.
 
 ## Segurança e recuperação
 
-O atualizador valida os caminhos, tamanho e SHA-256 antes de substituir qualquer arquivo. Faz backup dos arquivos substituídos e tenta restaurá-los se a aplicação da atualização falhar. A integridade depende de manter a escrita na branch `main` restrita aos mantenedores autorizados.
-
-As instalações antigas precisam receber o pacote inicial uma única vez porque ainda não possuem o botão nem o componente atualizador. Depois disso, as versões futuras são distribuídas pelo próprio painel.
+O atualizador valida caminhos, tamanho e SHA-256 antes de substituir qualquer arquivo. Faz backup dos arquivos substituídos e tenta restaurá-los se a aplicação falhar. A distribuição deve permanecer restrita a mantenedores autorizados na branch `main`.
