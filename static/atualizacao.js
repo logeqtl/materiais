@@ -23,7 +23,7 @@
     if (!resposta.ok || !dados.ok) throw new Error(dados.erro || 'Não foi possível consultar o repositório.');
     ultimaConsulta = dados;
     botao.classList.toggle('update-available', !!dados.disponivel);
-    if (indicador) indicador.textContent = dados.disponivel ? ' ' : '';
+    if (indicador) indicador.classList.toggle('show', !!dados.disponivel);
     botao.dataset.tip = dados.disponivel
       ? 'ATUALIZAÇÃO DISPONÍVEL · VERSÃO ' + dados.versao_remota
       : 'ATUALIZAÇÃO DO SISTEMA';

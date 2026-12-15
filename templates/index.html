@@ -464,10 +464,31 @@ td.st:hover .pill{transform:scale(1.04);box-shadow:0 6px 12px -6px var(--c)}
 </style>
 
 <style>
+/* Indicador compacto de atualização disponível no próprio ícone do menu. */
 #btnAtualizacao{position:relative}
-#btnAtualizacao.update-available::after{
-  content:"";position:absolute;right:5px;top:5px;width:7px;height:7px;
-  border-radius:50%;background:#f28c28;border:2px solid #fff
+#btnAtualizacao #nbUpdate{
+  position:absolute!important;
+  top:8px!important;
+  right:8px!important;
+  width:9px!important;
+  height:9px!important;
+  min-width:9px!important;
+  min-height:9px!important;
+  padding:0!important;
+  margin:0!important;
+  border:0!important;
+  border-radius:50%!important;
+  background:#ff8500!important;
+  box-shadow:none!important;
+  pointer-events:none;
+}
+#btnAtualizacao #nbUpdate.show{
+  transform:scale(1)!important;
+  animation:smUpdatePulse .9s ease-in-out infinite;
+}
+@keyframes smUpdatePulse{
+  0%,100%{opacity:1}
+  50%{opacity:.35}
 }
 </style>
 </head>

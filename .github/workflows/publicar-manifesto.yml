@@ -1,0 +1,30 @@
+name: Publicar manifesto de atualização incremental
+
+on:
+  push:
+    paths:
+      - "bootstrap/PUBLICAR_VERSAO_1.0.1.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obter branch principal
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Gerar manifesto completo da versão 1.0.1
+        run: |
+          python py/publicar_atualizacao.py 1.0.1 --note "Indicador visual de atualização disponível no menu, com ponto laranja compacto e pulsante."
+
+      - name: Publicar manifesto
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add atualizacoes/manifest.json
+          git commit -m "Publicar manifesto de atualização 1.0.1"
+          git push origin HEAD:main
