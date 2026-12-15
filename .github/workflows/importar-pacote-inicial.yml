@@ -3,7 +3,7 @@ name: Importar pacote inicial do aplicativo
 on:
   push:
     paths:
-      - "bootstrap/SOLICITACAO_MATERIAIS_ATUALIZADOR_1.0.0.zip"
+      - "bootstrap/chunks/*.b64"
 
 permissions:
   contents: write
@@ -17,17 +17,25 @@ jobs:
         with:
           ref: main
 
-      - name: Validar e extrair pacote
+      - name: Validar, reconstruir e extrair pacote
         shell: bash
         run: |
           python - <<'PY'
-          from pathlib import PurePosixPath
+          from pathlib import Path, PurePosixPath
+          import base64
           import json
           import os
           import stat
           import zipfile
 
-          archive = "bootstrap/SOLICITACAO_MATERIAIS_ATUALIZADOR_1.0.0.zip"
+          pasta_chunks = Path("bootstrap/chunks")
+          chunks = sorted(pasta_chunks.glob("part_*.b64"))
+          if not chunks:
+              raise SystemExit("Nenhum fragmento do pacote foi encontrado.")
+          payload = "".join(p.read_text(encoding="ascii").strip() for p in chunks)
+          archive = Path("bootstrap/SOLICITACAO_MATERIAIS_ATUALIZADOR_1.0.0.zip")
+          archive.write_bytes(base64.b64decode(payload, validate=True))
+
           allowed_dirs = {"modulos", "py", "static", "templates", "atualizacoes"}
           allowed_root = {"README.md", "README_PUBLICACAO.md", ".gitignore",
                           "solicitar.vbs", "instalar_dependencias.bat"}
@@ -76,9 +84,12 @@ jobs:
                   with z.open(info) as src, open(dest, "wb") as dst:
                       dst.write(src.read())
 
-          os.remove(archive)
+          archive.unlink()
+          for p in chunks:
+              p.unlink()
           try:
-              os.rmdir("bootstrap")
+              pasta_chunks.rmdir()
+              Path("bootstrap").rmdir()
           except OSError:
               pass
           print(f"Pacote validado e extraído: versão {manifest['version']}, {len(manifest['files'])} arquivos monitorados.")
