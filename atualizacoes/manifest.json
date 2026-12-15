@@ -1,6 +1,6 @@
 {
-  "version": "1.0.3",
-  "published_at": "2026-12-15T16:37:46+00:00",
+  "version": "1.0.4",
+  "published_at": "2026-12-15T19:02:38+00:00",
   "notes": [
     "Atualização automática de arquivos do aplicativo"
   ],
@@ -62,8 +62,8 @@
     {
       "path": "modulos/mod_saldo.py",
       "source": "modulos/mod_saldo.py",
-      "sha256": "e277654d64363a89b2430168a18d8eb418099091606a36fd816f873ee7bcdd0f",
-      "size": 13442
+      "sha256": "2cc6cdffe21e8efb7c80a50e81b2a0420d82ddd979f05d9e7ad89124c7066c86",
+      "size": 15477
     },
     {
       "path": "modulos/mod_shrpnt.py",
@@ -92,8 +92,8 @@
     {
       "path": "py/mb52.py",
       "source": "py/mb52.py",
-      "sha256": "afc08f8132bc48e66e9e1dfaaba83571ef8efeab36fd8061c923b3c7b8c8f394",
-      "size": 19805
+      "sha256": "252e1d46feeb4372252d9b4f90ee1d3cfbbb7ae65e1d6f86082da79f50a894e9",
+      "size": 33317
     },
     {
       "path": "py/publicar_atualizacao.py",
@@ -134,8 +134,8 @@
     {
       "path": "static/grade.js",
       "source": "static/grade.js",
-      "sha256": "5a3b1a52da98e6605169f702e93a0daca39009571fc60ffe069a0657f25711eb",
-      "size": 40987
+      "sha256": "09e83ee22d3b500ff6c7beaf06e1a7ea15b3e0ccdc58b9afb7ec309a504ff551",
+      "size": 46194
     },
     {
       "path": "static/historico.js",
@@ -152,8 +152,8 @@
     {
       "path": "static/operacao.css",
       "source": "static/operacao.css",
-      "sha256": "74f00ca3bc1dd29129120eb9d76965e18f5d772412f01a55af3ddc53475235f6",
-      "size": 19276
+      "sha256": "79389edcb74dd8b85ed6a8670356c3c8184d2887e16f96791046278a3e3f4a5d",
+      "size": 20519
     },
     {
       "path": "static/operacao.js",
@@ -164,8 +164,8 @@
     {
       "path": "templates/index.html",
       "source": "templates/index.html",
-      "sha256": "83285a9e057cfee406a5ae170533b294abadad7378f1f0d797c7c66e96f816bd",
-      "size": 168360
+      "sha256": "19bf20cc8f11cea0c77c312b65df80c04e6814c34329fb62174822e42fa453ea",
+      "size": 168359
     },
     {
       "path": "templates/solicitar.ico",
