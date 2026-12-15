@@ -1,2 +1,2 @@
-Gerar o manifesto inicial 1.0.0 e montar o pacote de instalação a partir dos arquivos atuais da branch main.
-Release permanente da versão inicial v1.0.0.
+Gerar o manifesto inicial 1.0.0 e montar o pacote a partir dos arquivos atuais da branch main.
+Recriar o pacote da Release v1.0.0 com a documentação revisada.

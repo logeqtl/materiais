@@ -97,3 +97,4 @@ jobs:
             As próximas atualizações serão baixadas individualmente pelo próprio aplicativo, sem baixar outro ZIP.
           files: dist/SOLICITACAO_MATERIAIS_BOOTSTRAP_1.0.0.zip
           make_latest: true
+          overwrite_files: true
