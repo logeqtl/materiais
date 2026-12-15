@@ -3,7 +3,7 @@ name: Importar pacote inicial do aplicativo
 on:
   push:
     paths:
-      - "bootstrap/chunks/part_*.b64"
+      - "bootstrap/UPLOAD_READY.txt"
 
 permissions:
   contents: write
@@ -49,18 +49,14 @@ jobs:
           blocked = {"py/mro.py"}
           required = {
               "modulos/mod_atualizacao.py",
-              "py/atualizador.py",
-              "py/servidor.py",
-              "py/mb52.py",
-              "py/cn52n.py",
-              "py/shrpnt.py",
-              "py/publicar_atualizacao.py",
-              "static/atualizacao.js",
-              "templates/index.html",
-              "atualizacoes/manifest.json",
-              "solicitar.vbs",
+              "py/atualizador.py", "py/servidor.py", "py/mb52.py",
+              "py/cn52n.py", "py/shrpnt.py", "py/publicar_atualizacao.py",
+              "static/atualizacao.js", "templates/index.html",
+              "atualizacoes/manifest.json", "solicitar.vbs",
               "instalar_dependencias.bat",
           }
+          if len(chunks) != 8:
+              raise SystemExit(f"Esperadas 8 partes do pacote; encontradas {len(chunks)}.")
           max_files = 500
           max_uncompressed = 100 * 1024 * 1024
 
@@ -75,7 +71,7 @@ jobs:
               for info in infos:
                   name = info.filename
                   p = PurePosixPath(name)
-                  if p.is_absolute() or ".." in p.parts or "\\" in name:
+                  if p.is_absolute() or ".." in p.parts or "\\\\" in name:
                       raise SystemExit(f"Caminho inseguro no pacote: {name}")
                   mode = (info.external_attr >> 16) & 0xFFFF
                   if stat.S_ISLNK(mode):
@@ -101,50 +97,40 @@ jobs:
               version = str(manifest.get("version", ""))
               listed = set()
               for item in manifest.get("files", []):
-                  if not isinstance(item, dict):
-                      raise SystemExit("Entrada inválida no manifesto.")
                   path = item.get("path", "")
                   source = item.get("source", path)
-                  if source != path:
-                      raise SystemExit(f"A origem deve ser igual ao destino: {path}")
-                  if path in listed:
-                      raise SystemExit(f"Arquivo duplicado no manifesto: {path}")
+                  if source != path or path in listed or path not in files or path in blocked:
+                      raise SystemExit(f"Entrada inválida no manifesto: {path}")
                   listed.add(path)
-                  if path not in files:
-                      raise SystemExit(f"Arquivo do manifesto ausente no ZIP: {path}")
-                  if path in blocked:
-                      raise SystemExit(f"Manifesto tenta publicar arquivo protegido: {path}")
                   content = z.read(files[path])
                   digest = hashlib.sha256(content).hexdigest()
-                  if digest != item.get("sha256"):
-                      raise SystemExit(f"SHA-256 divergente: {path}")
-                  if len(content) != int(item.get("size", -1)):
-                      raise SystemExit(f"Tamanho divergente: {path}")
+                  if digest != item.get("sha256") or len(content) != int(item.get("size", -1)):
+                      raise SystemExit(f"Integridade divergente: {path}")
 
               if not version or not listed:
                   raise SystemExit("Manifesto sem versão ou sem arquivos.")
+              if listed != set(files) - {".gitignore", "README.md", "README_PUBLICACAO.md"}:
+                  raise SystemExit("A lista de arquivos do manifesto não corresponde ao pacote.")
 
-              # O .gitignore já existente na raiz é mais completo e será preservado.
               for name, info in files.items():
                   if name == ".gitignore":
-                      continue
+                      continue  # preserva o .gitignore local, mais restritivo
                   dest = Path(name)
                   dest.parent.mkdir(parents=True, exist_ok=True)
                   with z.open(info) as src, dest.open("wb") as dst:
                       shutil.copyfileobj(src, dst, length=1024 * 1024)
 
-          # Remove a cópia desorganizada que havia sido enviada dentro de atualizacao/.
+          # O script particular do SharePoint permanece somente nas instalações locais.
+          Path("py/mro.py").unlink(missing_ok=True)
           shutil.rmtree("atualizacao", ignore_errors=True)
           archive.unlink(missing_ok=True)
           for chunk in chunks:
               chunk.unlink(missing_ok=True)
-          try:
-              chunk_dir.rmdir()
-          except OSError:
-              pass
+          chunk_dir.rmdir()
+          Path("bootstrap/UPLOAD_READY.txt").unlink(missing_ok=True)
 
           print(f"Pacote {version} validado: {len(listed)} arquivos do manifesto extraídos na raiz.")
-          print("Dados locais e .gitignore da raiz foram preservados.")
+          print("Dados locais, históricos, cadastros e .gitignore foram preservados.")
           PY
 
       - name: Registrar estrutura organizada na branch main
