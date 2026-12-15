@@ -382,3 +382,5 @@ td.cell-cadastro{width:1%;min-width:0;max-width:none;padding:4px 8px!important;w
 #operation:has(.saldo-launchers){width:min(470px,calc(100vw - 24px))}
 .saldo-launchers{gap:34px}
 .sap-launcher:focus-visible .sap-launcher-icon{outline:2.5px solid var(--sky);outline-offset:3px}
+
+/* Teste técnico: validação da publicação automática do manifesto. */
