@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "bootstrap/GERAR_MANIFESTO.txt"
+      - "bootstrap/GERAR_RELEASE.txt"
 
 permissions:
   contents: write
@@ -21,19 +22,15 @@ jobs:
         shell: bash
         run: |
           if [ -f atualizacoes/manifest.json ]; then
-            echo "O manifesto já existe. Esta publicação inicial não pode ser repetida."
-            exit 1
+            echo "Manifesto 1.0.0 já publicado; preservando os hashes existentes."
+          else
+            python py/publicar_atualizacao.py 1.0.0 --note "Versão inicial do atualizador incremental."
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add atualizacoes/manifest.json
+            git commit -m "Publicar manifesto inicial 1.0.0"
+            git push origin HEAD:main
           fi
-          python py/publicar_atualizacao.py 1.0.0 --note "Versão inicial do atualizador incremental."
-
-      - name: Publicar manifesto na branch main
-        shell: bash
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add atualizacoes/manifest.json
-          git commit -m "Publicar manifesto inicial 1.0.0"
-          git push origin HEAD:main
 
       - name: Montar pacote inicial sem arquivos locais
         shell: bash
@@ -87,3 +84,16 @@ jobs:
           path: dist/SOLICITACAO_MATERIAIS_BOOTSTRAP_1.0.0.zip
           if-no-files-found: error
           retention-days: 30
+
+      - name: Criar release permanente da versão inicial
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: Solicitação de Materiais 1.0.0
+          body: |
+            Primeira versão pública com atualizador incremental.
+
+            **Instalação inicial:** baixe o arquivo ZIP anexado, extraia todo o conteúdo na pasta do aplicativo e preserve as pastas locais já existentes.
+            As próximas atualizações serão baixadas individualmente pelo próprio aplicativo, sem baixar outro ZIP.
+          files: dist/SOLICITACAO_MATERIAIS_BOOTSTRAP_1.0.0.zip
+          make_latest: true

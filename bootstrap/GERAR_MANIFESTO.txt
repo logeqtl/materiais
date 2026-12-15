@@ -1,1 +1,2 @@
 Gerar o manifesto inicial 1.0.0 e montar o pacote de instalação a partir dos arquivos atuais da branch main.
+Release permanente da versão inicial v1.0.0.
