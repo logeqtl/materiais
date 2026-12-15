@@ -336,3 +336,59 @@ def analise_saldo_pep():
         "validacao_inicio": shrpnt.get("validacao_inicio", -1),
         "resumo": resumo,
     })
+
+@bp_saldo.get('/saldo_por_material')
+def saldo_por_material():
+    """Retorna o saldo livre do material nos depósitos CD01, CD03 e CD07.
+
+    Usa o mesmo conceito de saldo livre aplicado na análise geral:
+    quantidade livre da MB52 (coluna 6), sem atribuição a elemento PEP
+    (coluna 8), agrupada pelo depósito (coluna 3).
+    """
+    material_informado = texto_seguro(request.args.get("material", "")).upper()
+    if not material_informado:
+        return jsonify({"ok": False, "erro": "INFORME O MATERIAL."}), 400
+
+    def chave_material(valor):
+        texto = texto_seguro(valor).upper()
+        # Excel/SAP podem entregar o mesmo material com zeros à esquerda.
+        if texto.isdigit():
+            return texto.lstrip("0") or "0"
+        return texto
+
+    mb52 = ESTADO.get("mb52", {})
+    raw_rows = mb52.get("raw_rows", [])
+    if not raw_rows:
+        return jsonify({
+            "ok": False,
+            "carregado": False,
+            "material": material_informado,
+            "erro": "EXECUTE A EXTRAÇÃO SAP MB52 PARA CONSULTAR OS SALDOS.",
+        })
+
+    chave_consulta = chave_material(material_informado)
+    depositos = {"CD01": 0.0, "CD03": 0.0, "CD07": 0.0}
+
+    for registro in raw_rows:
+        if not isinstance(registro, (list, tuple)) or len(registro) <= 8:
+            continue
+        material_linha = chave_material(registro[0])
+        deposito = texto_seguro(registro[3]).upper()
+        pep = texto_seguro(registro[8])
+        if material_linha != chave_consulta or deposito not in depositos:
+            continue
+        # Saldo vinculado a PEP não é saldo livre disponível para atendimento geral.
+        if pep:
+            continue
+        depositos[deposito] += converter_float(registro[6])
+
+    return jsonify({
+        "ok": True,
+        "carregado": True,
+        "material": material_informado,
+        "tipo_saldo": "LIVRE",
+        "depositos": {
+            deposito: formatar_numero_exibicao(saldo)
+            for deposito, saldo in depositos.items()
+        },
+    })

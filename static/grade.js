@@ -658,6 +658,12 @@ function aplicarFiltrosTabela() {
             if(resumoAtivo && campo.titulo.startsWith('Qtd.')) classesCelula.push('num');
             var indiceValidacao = j - inicioValidacao;
             if (moduloAtivo === "SHRPNT" && j === idxStatus) classesCelula.push("cell-status");
+            const ehCelulaMaterial = moduloAtivo === "SHRPNT" && normalizar(cabecalhos[j]) === "MATERIAL";
+            if (ehCelulaMaterial && String(val).trim()) classesCelula.push("material-saldo-hover");
+            const atributoSaldoMaterial = ehCelulaMaterial && String(val).trim()
+                ? ' data-saldo-material="' + escaparHTML(String(val).trim()) + '"'
+                : "";
+            const tituloCelula = atributoSaldoMaterial ? "" : ' title="Arraste para selecionar · Ctrl+C copiar · Ctrl+V colar · Duplo clique editar"';
 
             if (moduloAtivo === "SHRPNT" && inicioValidacao >= 0 && indiceValidacao >= 0 && indiceValidacao < validacoesLinha.length && typeof validacoesLinha[indiceValidacao] === "boolean") {
                 classesCelula.push(validacoesLinha[indiceValidacao] ? "cn52n-valid-cell" : "cn52n-invalid-cell");
@@ -668,7 +674,7 @@ function aplicarFiltrosTabela() {
                 classesCelula.push("qtd-parcial-alerta");
             }
 
-            htmlLinhas += '<td class="' + classesCelula.join(" ") + '" data-row="' + r + '" data-col="' + j + '" title="Arraste para selecionar · Ctrl+C copiar · Ctrl+V colar · Duplo clique editar" onmousedown="iniciarSelecaoCelula(event,this)" onmouseover="estenderSelecaoCelula(event,this)" onclick="if(this.classList.contains(&quot;cell-status&quot;)){event.stopPropagation();abrirSeletorStatus(this)}" ondblclick="editarCelula(this)">' + conteudo + '</td>';
+            htmlLinhas += '<td class="' + classesCelula.join(" ") + '" data-row="' + r + '" data-col="' + j + '"' + atributoSaldoMaterial + tituloCelula + ' onmousedown="iniciarSelecaoCelula(event,this)" onmouseover="estenderSelecaoCelula(event,this)" onclick="if(this.classList.contains(&quot;cell-status&quot;)){event.stopPropagation();abrirSeletorStatus(this)}" ondblclick="editarCelula(this)">' + conteudo + '</td>';
         }
         if(resumoAtivo) htmlLinhas+=celulaCN(validacoesLinha).replace('<td>','<td class="cn-summary-cell">');
         htmlLinhas += "</tr>";
@@ -753,3 +759,113 @@ function aplicarFiltrosTabela() {
     atualizarDestaqueSelecao();
 }
 
+// =========================================================================
+// TOOLTIP DISCRETO DE SALDO POR MATERIAL (SHRPNT)
+// =========================================================================
+(function inicializarTooltipSaldoMaterial(){
+    let celulaAtiva = null;
+    let requisicaoAtual = 0;
+    const cache = new Map();
+    const validadeCacheMs = 15000;
+
+    const tooltip = document.createElement("div");
+    tooltip.id = "saldoMaterialTooltip";
+    tooltip.className = "saldo-material-tooltip";
+    tooltip.hidden = true;
+    document.body.appendChild(tooltip);
+
+    function escapar(valor){
+        return String(valor ?? "").replace(/[&<>"']/g, caractere => ({
+            "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+        }[caractere]));
+    }
+
+    function posicionar(celula){
+        if(!celula || !document.contains(celula)) return;
+        const rect = celula.getBoundingClientRect();
+        const largura = tooltip.offsetWidth || 208;
+        const altura = tooltip.offsetHeight || 150;
+        const margem = 10;
+        let esquerda = rect.left;
+        if(esquerda + largura > window.innerWidth - margem)
+            esquerda = window.innerWidth - largura - margem;
+        esquerda = Math.max(margem, esquerda);
+        let topo = rect.bottom + 7;
+        if(topo + altura > window.innerHeight - margem)
+            topo = rect.top - altura - 7;
+        topo = Math.max(margem, Math.min(topo, window.innerHeight - altura - margem));
+        tooltip.style.left = esquerda + "px";
+        tooltip.style.top = topo + "px";
+    }
+
+    function mostrar(celula, html){
+        if(celulaAtiva !== celula || !document.contains(celula)) return;
+        tooltip.innerHTML = html;
+        tooltip.hidden = false;
+        posicionar(celula);
+    }
+
+    function renderizarDados(dados){
+        if(!dados || !dados.ok || !dados.depositos){
+            return '<div class="smt-title">SALDO DO MATERIAL</div>' +
+                   '<div class="smt-error">' + escapar(dados?.erro || "SALDO INDISPONÍVEL") + '</div>';
+        }
+        const linhas = ["CD01","CD03","CD07"].map(deposito =>
+            '<div class="smt-row"><span>' + deposito + '</span><strong>' +
+            escapar(new Intl.NumberFormat("pt-BR",{maximumFractionDigits:3}).format(Number(dados.depositos[deposito] ?? 0))) +
+            '</strong></div>'
+        ).join("");
+        return '<div class="smt-title">SALDO LIVRE</div>' + linhas;
+    }
+
+    async function consultar(celula, material, token){
+        const chave = String(material).trim();
+        const entrada = cache.get(chave);
+        if(entrada && Date.now() - entrada.quando < validadeCacheMs){
+            mostrar(celula, renderizarDados(entrada.dados));
+            return;
+        }
+        mostrar(celula, '<div class="smt-title">SALDO LIVRE</div><div class="smt-loading">Consultando depósitos...</div>');
+        try{
+            const resposta = await fetch('/saldo_por_material?material=' + encodeURIComponent(chave), {cache:'no-store'});
+            const dados = await resposta.json();
+            if(!resposta.ok) throw new Error(dados.erro || "Não foi possível consultar o saldo.");
+            cache.set(chave,{dados,quando:Date.now()});
+            if(token === requisicaoAtual && celulaAtiva === celula)
+                mostrar(celula,renderizarDados(dados));
+        }catch(erro){
+            if(token === requisicaoAtual && celulaAtiva === celula)
+                mostrar(celula,'<div class="smt-title">SALDO LIVRE</div><div class="smt-error">' + escapar(erro.message) + '</div>');
+        }
+    }
+
+    document.addEventListener("mouseover", evento => {
+        const celula = evento.target.closest?.('#tbody td[data-saldo-material]');
+        if(!celula || celula === celulaAtiva) return;
+        const anterior = evento.relatedTarget?.closest?.('#tbody td[data-saldo-material]');
+        if(anterior === celula) return;
+        celulaAtiva = celula;
+        const token = ++requisicaoAtual;
+        consultar(celula, celula.dataset.saldoMaterial, token);
+    });
+
+    document.addEventListener("mouseout", evento => {
+        const celula = evento.target.closest?.('#tbody td[data-saldo-material]');
+        if(!celula) return;
+        const destino = evento.relatedTarget?.closest?.('#tbody td[data-saldo-material]');
+        if(destino === celula) return;
+        if(celulaAtiva === celula){
+            celulaAtiva = null;
+            requisicaoAtual++;
+            tooltip.hidden = true;
+        }
+    });
+
+    window.addEventListener("scroll", () => {
+        if(celulaAtiva){
+            tooltip.hidden = true;
+            celulaAtiva = null;
+            requisicaoAtual++;
+        }
+    }, true);
+})();

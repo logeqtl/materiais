@@ -7,6 +7,9 @@ import socket
 import subprocess
 import sys
 import urllib.request
+import ctypes
+import zipfile
+from ctypes import wintypes
 from contextlib import redirect_stdout, redirect_stderr
 from pathlib import Path
 
@@ -49,6 +52,8 @@ ID_TRANSFERIR = "M1:48::btn[8]"
 
 ID_CENTRO = "M0:46:::2:34"
 ID_DEPOSITO = "M0:46:::3:34"
+ID_SELECAO_MULTIPLA_DEPOSITO = "M0:46:::3:78"
+ID_UPLOAD_CLIPBOARD = "M1:48::btn[24]"
 ID_LOTE = "M0:46:::4:34"
 ID_OPCAO = "M0:46:::23:2-buttonin"
 ID_LAYOUT = "M0:46:::24:34"
@@ -67,6 +72,7 @@ NOME_ARQUIVO = "TEMP.xlsx"
 ARGUMENTO_SEGUNDO_PLANO = "--mb52-background"
 PASTA_LOG = os.path.join(PASTA_PROJETO, "log")
 ARQUIVO_LOG = os.path.join(PASTA_LOG, "mb52.log")
+ARQUIVO_STATUS = os.path.join(PASTA_LOG, "mb52_status.txt")
 
 driver = None
 FECHAR_ABA_AUTOMACAO = False
@@ -126,24 +132,32 @@ def preparar_arquivo():
     return arquivo_alternativo
 
 
-def aguardar_download(arquivo, tempo_limite=180):
-    print("AGUARDANDO CONCLUSÃO DO DOWNLOAD...")
+def aguardar_download(arquivo, tempo_limite=1200):
+    """Aguarda o XLSX terminar, tolerando processamento lento do SAP/Edge."""
+    print(f"AGUARDANDO CONCLUSÃO DO DOWNLOAD (ATÉ {tempo_limite // 60} MINUTOS)...")
 
     limite = time.time() + tempo_limite
     tamanho_anterior = -1
     leituras_estaveis = 0
+    ultimo_aviso = 0
 
     while time.time() < limite:
+        # Trata caixas de confirmação que possam aparecer durante a espera.
+        tratar_dialogos_pendentes()
+
         temporarios = [
             arquivo.with_name(arquivo.name + ".crdownload"),
             arquivo.with_name(arquivo.name + ".tmp"),
             arquivo.with_name(arquivo.name + ".part"),
+            arquivo.with_name(arquivo.name + ".download"),
         ]
-
         download_em_andamento = any(t.exists() for t in temporarios)
 
         if arquivo.exists() and not download_em_andamento:
-            tamanho_atual = arquivo.stat().st_size
+            try:
+                tamanho_atual = arquivo.stat().st_size
+            except OSError:
+                tamanho_atual = 0
 
             if tamanho_atual > 0 and tamanho_atual == tamanho_anterior:
                 leituras_estaveis += 1
@@ -152,13 +166,35 @@ def aguardar_download(arquivo, tempo_limite=180):
 
             tamanho_anterior = tamanho_atual
 
-            if leituras_estaveis >= 2:
-                print(f"DOWNLOAD CONCLUÍDO: {arquivo}")
-                return
+            # XLSX é um arquivo ZIP. Só considera pronto quando o arquivo
+            # estabilizou e a estrutura ZIP pode ser aberta.
+            if leituras_estaveis >= 4:
+                try:
+                    if zipfile.is_zipfile(arquivo):
+                        with zipfile.ZipFile(arquivo, "r") as planilha:
+                            arquivo_corrompido = planilha.testzip()
+                        if arquivo_corrompido is None:
+                            print(f"DOWNLOAD CONCLUÍDO E VALIDADO: {arquivo}")
+                            return arquivo
+                except (OSError, zipfile.BadZipFile):
+                    pass
+        else:
+            tamanho_anterior = -1
+            leituras_estaveis = 0
 
-        time.sleep(0.3)
+        agora = time.time()
+        if agora - ultimo_aviso >= 15:
+            decorrido = int(agora - (limite - tempo_limite))
+            print(f"DOWNLOAD AINDA EM PROCESSAMENTO... {decorrido}s decorridos.")
+            atualizar_status("EM_EXECUCAO", f"Aguardando download do arquivo. {decorrido}s decorridos.")
+            ultimo_aviso = agora
 
-    raise TimeoutError(f"Download não concluído dentro do prazo. Verifique: {arquivo.parent}")
+        time.sleep(1)
+
+    raise TimeoutError(
+        f"Download não concluído após {tempo_limite // 60} minutos. "
+        f"Verifique o SAP e a pasta: {arquivo.parent}"
+    )
 
 
 # ============================================================
@@ -444,56 +480,241 @@ def localizar_frame_mb52(navegador, tempo_limite=90):
 # AÇÕES DIRETAS PELOS IDs HTML
 # ============================================================
 
-def localizar(elemento_id, tempo_limite=10):
-    return WebDriverWait(driver, tempo_limite, poll_frequency=0.15).until(
+def localizar(elemento_id, tempo_limite=15):
+    """Localiza um controle no frame SAP atualmente selecionado."""
+    return WebDriverWait(driver, tempo_limite, poll_frequency=0.2).until(
         EC.presence_of_element_located((By.ID, elemento_id))
     )
 
 
-def clicar(elemento_id, tempo_limite=10):
-    elemento = WebDriverWait(driver, tempo_limite, poll_frequency=0.15).until(
-        EC.element_to_be_clickable((By.ID, elemento_id))
-    )
-
+def clicar_botao_dialogo(rotulos):
+    """Clica em um botão visível de diálogo pelo texto/acessibilidade exatos."""
     try:
-        elemento.click()
+        botao = driver.execute_script(
+            """
+            const rotulos = arguments[0].map(v => String(v).trim().toLocaleUpperCase());
+            const visivel = el => {
+                if (!el) return false;
+                const r = el.getBoundingClientRect();
+                const s = getComputedStyle(el);
+                return r.width > 0 && r.height > 0 && s.display !== 'none' &&
+                       s.visibility !== 'hidden' && Number(s.opacity || 1) > 0;
+            };
+            const candidatos = Array.from(document.querySelectorAll(
+                'button,[role="button"],input[type="button"],input[type="submit"],a,div.lsButton,span.lsButton'
+            ));
+            // Prioriza elementos dentro de uma janela/modal visível.
+            const modais = Array.from(document.querySelectorAll(
+                '[role="dialog"],[aria-modal="true"],.lsDialog,.lsPopup,.urPopup'
+            )).filter(visivel);
+            const ordenados = [];
+            for (const modal of modais) {
+                ordenados.push(...candidatos.filter(el => modal.contains(el)));
+            }
+            ordenados.push(...candidatos.filter(el => !ordenados.includes(el)));
+
+            for (const el of ordenados) {
+                if (!visivel(el)) continue;
+                const texto = String(
+                    el.innerText || el.textContent || el.value ||
+                    el.getAttribute('aria-label') || el.getAttribute('title') || ''
+                ).replace(/\\s+/g, ' ').trim().toLocaleUpperCase();
+                const aria = String(el.getAttribute('aria-label') || '').trim().toLocaleUpperCase();
+                const title = String(el.getAttribute('title') || '').trim().toLocaleUpperCase();
+                if (rotulos.includes(texto) || rotulos.includes(aria) || rotulos.includes(title)) {
+                    return el;
+                }
+            }
+            return null;
+            """,
+            list(rotulos),
+        )
+        if not botao:
+            return False
+
+        identificacao = (
+            botao.text.strip()
+            or botao.get_attribute("aria-label")
+            or botao.get_attribute("title")
+            or "BOTÃO DE DIÁLOGO"
+        )
+        driver.execute_script("arguments[0].click();", botao)
+        print(f"DIÁLOGO CONFIRMADO: {identificacao}")
+        time.sleep(0.25)
+        return True
     except WebDriverException:
-        driver.execute_script("arguments[0].click();", elemento)
+        return False
 
 
-def preencher(elemento_id, valor):
-    campo = WebDriverWait(driver, 10, poll_frequency=0.15).until(
-        EC.element_to_be_clickable((By.ID, elemento_id))
+def tratar_dialogos_pendentes():
+    """Confirma diálogos simples que bloqueiam a sequência do SAP."""
+    return clicar_botao_dialogo([
+        "OK", "CONTINUAR", "CONFIRMAR", "PROSSEGUIR", "SIM",
+        "YES", "CONTINUE", "CONFIRM", "SUBSTITUIR", "REPLACE"
+    ])
+
+
+def clicar(elemento_id, tempo_limite=30, tratar_apos=True):
+    """Espera o controle ficar disponível, cuidando de diálogos intermediários."""
+    limite = time.time() + tempo_limite
+    ultimo_erro = None
+    ultimo_status = time.time()
+
+    while time.time() < limite:
+        if time.time() - ultimo_status >= 20:
+            atualizar_status("EM_EXECUCAO", f"Aguardando controle SAP: {elemento_id}")
+            ultimo_status = time.time()
+        try:
+            elemento = driver.find_element(By.ID, elemento_id)
+            if elemento.is_displayed() and elemento.is_enabled():
+                try:
+                    elemento.click()
+                except WebDriverException:
+                    driver.execute_script("arguments[0].click();", elemento)
+                time.sleep(0.2)
+                if tratar_apos:
+                    tratar_dialogos_pendentes()
+                return
+        except WebDriverException as erro:
+            ultimo_erro = erro
+
+        # Só confirma um diálogo quando o controle esperado não está disponível.
+        tratar_dialogos_pendentes()
+        time.sleep(0.35)
+
+    raise TimeoutError(
+        f"Não foi possível clicar no controle {elemento_id} após {tempo_limite}s. "
+        f"Último erro: {ultimo_erro}"
     )
 
-    campo.click()
-    campo.send_keys(Keys.CONTROL, "a")
-    campo.send_keys(Keys.BACKSPACE)
 
-    if valor:
-        campo.send_keys(valor)
+def preencher(elemento_id, valor, tempo_limite=30):
+    limite = time.time() + tempo_limite
+    ultimo_erro = None
 
-    campo.send_keys(Keys.TAB)
+    while time.time() < limite:
+        tratar_dialogos_pendentes()
+        try:
+            campo = driver.find_element(By.ID, elemento_id)
+            if campo.is_displayed() and campo.is_enabled():
+                campo.click()
+                campo.send_keys(Keys.CONTROL, "a")
+                campo.send_keys(Keys.BACKSPACE)
+                if valor:
+                    campo.send_keys(valor)
+                campo.send_keys(Keys.TAB)
 
-    WebDriverWait(driver, 10, poll_frequency=0.15).until(
-        lambda d: d.find_element(By.ID, elemento_id).get_attribute("value") == valor
+                WebDriverWait(driver, 10, poll_frequency=0.2).until(
+                    lambda d: (d.find_element(By.ID, elemento_id).get_attribute("value") or "").strip() == valor
+                )
+                tratar_dialogos_pendentes()
+                return
+        except Exception as erro:
+            ultimo_erro = erro
+        time.sleep(0.35)
+
+    raise TimeoutError(
+        f"Não foi possível preencher {elemento_id} após {tempo_limite}s. "
+        f"Último erro: {ultimo_erro}"
     )
 
 
 def transferir():
-    time.sleep(0.4)
     print("CLICANDO EM TRANSFERIR (F8)...")
-    clicar(ID_TRANSFERIR, 10)
+    clicar(ID_TRANSFERIR, 60)
 
-    WebDriverWait(driver, 10, poll_frequency=0.15).until(
-        lambda d: not any(
-            elemento.is_displayed()
-            for elemento in d.find_elements(By.ID, ID_TRANSFERIR)
-        )
-    )
+    limite = time.time() + 90
+    while time.time() < limite:
+        tratar_dialogos_pendentes()
+        try:
+            botoes = driver.find_elements(By.ID, ID_TRANSFERIR)
+            botao_visivel = any(el.is_displayed() for el in botoes)
+            centro_visivel = any(
+                el.is_displayed() for el in driver.find_elements(By.ID, ID_CENTRO)
+            )
+            if not botao_visivel and centro_visivel:
+                print("SELEÇÃO MÚLTIPLA FECHADA.")
+                return
+        except WebDriverException:
+            pass
+        time.sleep(0.3)
 
-    localizar(ID_CENTRO, 10)
-    print("SELEÇÃO MÚLTIPLA FECHADA.")
+    raise TimeoutError("A seleção múltipla não fechou após confirmar com TRANSFERIR (F8).")
+
+
+def copiar_para_clipboard(texto):
+    """Copia texto Unicode para a área de transferência do Windows."""
+    CF_UNICODETEXT = 13
+    GMEM_MOVEABLE = 0x0002
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    user32.OpenClipboard.argtypes = [wintypes.HWND]
+    user32.OpenClipboard.restype = wintypes.BOOL
+    user32.EmptyClipboard.restype = wintypes.BOOL
+    user32.SetClipboardData.argtypes = [wintypes.UINT, wintypes.HANDLE]
+    user32.SetClipboardData.restype = wintypes.HANDLE
+    user32.CloseClipboard.restype = wintypes.BOOL
+
+    kernel32.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
+    kernel32.GlobalAlloc.restype = wintypes.HGLOBAL
+    kernel32.GlobalLock.argtypes = [wintypes.HGLOBAL]
+    kernel32.GlobalLock.restype = ctypes.c_void_p
+    kernel32.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
+    kernel32.GlobalUnlock.restype = wintypes.BOOL
+    kernel32.GlobalFree.argtypes = [wintypes.HGLOBAL]
+    kernel32.GlobalFree.restype = wintypes.HGLOBAL
+
+    dados = (texto + "\0").encode("utf-16-le")
+    memoria = kernel32.GlobalAlloc(GMEM_MOVEABLE, len(dados))
+    if not memoria:
+        raise ctypes.WinError(ctypes.get_last_error())
+
+    ponteiro = kernel32.GlobalLock(memoria)
+    if not ponteiro:
+        kernel32.GlobalFree(memoria)
+        raise ctypes.WinError(ctypes.get_last_error())
+
+    ctypes.memmove(ponteiro, dados, len(dados))
+    kernel32.GlobalUnlock(memoria)
+
+    if not user32.OpenClipboard(None):
+        kernel32.GlobalFree(memoria)
+        raise ctypes.WinError(ctypes.get_last_error())
+
+    try:
+        if not user32.EmptyClipboard():
+            raise ctypes.WinError(ctypes.get_last_error())
+        if not user32.SetClipboardData(CF_UNICODETEXT, memoria):
+            raise ctypes.WinError(ctypes.get_last_error())
+        # A partir daqui, o Windows é responsável por liberar a memória.
+        memoria = None
+    finally:
+        user32.CloseClipboard()
+        if memoria:
+            kernel32.GlobalFree(memoria)
+
+
+def selecionar_depositos():
+    """Define CD01, CD03 e CD07 usando a importação por clipboard do SAP."""
+    print("ABRINDO SELEÇÃO MÚLTIPLA DE DEPÓSITO...")
+    clicar(ID_SELECAO_MULTIPLA_DEPOSITO, 15)
+
+    print("LIMPANDO SELEÇÃO ANTERIOR DE DEPÓSITOS...")
+    clicar(ID_ELIMINAR, 15)
+    time.sleep(0.4)
+
+    depositos = ["CD01", "CD03", "CD07"]
+    print("COPIANDO DEPÓSITOS PARA A ÁREA DE TRANSFERÊNCIA...")
+    copiar_para_clipboard("\r\n".join(depositos))
+
+    print("IMPORTANDO DEPÓSITOS PELO BOTÃO DE CLIPBOARD DO SAP...")
+    clicar(ID_UPLOAD_CLIPBOARD, 20)
+    time.sleep(0.6)
+
+    print("CONFIRMANDO SELEÇÃO DE DEPÓSITOS (F8)...")
+    transferir()
 
 
 def fechar_aba_automacao():
@@ -522,53 +743,128 @@ def fechar_aba_automacao():
 # EXPORTAÇÃO RÁPIDA (SEM VARREDURA PESADA DE DIAGNÓSTICO)
 # ============================================================
 
+def localizar_aguardando_dialogos(elemento_id, tempo_limite=120):
+    """Aguarda um controle surgir sem deixar diálogos intermediários bloquearem."""
+    limite = time.time() + tempo_limite
+    ultimo_status = time.time()
+    while time.time() < limite:
+        try:
+            elementos = driver.find_elements(By.ID, elemento_id)
+            elemento = next((el for el in elementos if el.is_displayed()), None)
+            if elemento:
+                return elemento
+        except WebDriverException:
+            pass
+
+        clicar_botao_dialogo([
+            "CONTINUAR", "CONFIRMAR", "PROSSEGUIR", "SIM", "YES",
+            "CONTINUE", "CONFIRM", "SUBSTITUIR", "REPLACE"
+        ])
+        if time.time() - ultimo_status >= 20:
+            atualizar_status("EM_EXECUCAO", f"Aguardando janela SAP: {elemento_id}")
+            ultimo_status = time.time()
+        time.sleep(0.35)
+
+    raise TimeoutError(f"Janela/controle SAP não apareceu: {elemento_id}")
+
+
 def confirmar_exportacao():
-    print("CONFIRMANDO EXPORTAÇÃO (CTRL+ENTER)...")
-    try:
-        elemento_ativo = driver.switch_to.active_element
-        elemento_ativo.send_keys(Keys.CONTROL, Keys.ENTER)
-    except WebDriverException:
-        pass
+    """Confirma o diálogo de gravação pelo botão OK, com fallback por Enter."""
+    print("AGUARDANDO A JANELA 'INSERIR NOME DE ARQUIVO PARA GRAVAR'...")
+    limite = time.time() + 90
+    campo_encontrado = False
+    confirmacao_enviada = False
 
-    time.sleep(0.6)
+    while time.time() < limite:
+        try:
+            campos = driver.find_elements(By.ID, ID_NOME_ARQUIVO)
+            campo = next((el for el in campos if el.is_displayed()), None)
+        except WebDriverException:
+            campo = None
 
-    # Se o botão OK ainda estiver visível na tela, clica nele diretamente
-    try:
-        botoes_ok = driver.find_elements(By.ID, ID_OK_EXPORTACAO)
-        if botoes_ok and botoes_ok[0].is_displayed():
-            driver.execute_script("arguments[0].click();", botoes_ok[0])
-    except WebDriverException:
-        pass
+        if campo:
+            campo_encontrado = True
+            if clicar_botao_dialogo(["OK"]):
+                confirmacao_enviada = True
+                break
+            if not confirmacao_enviada:
+                try:
+                    campo.send_keys(Keys.ENTER)
+                    confirmacao_enviada = True
+                except WebDriverException:
+                    try:
+                        driver.switch_to.active_element.send_keys(Keys.ENTER)
+                        confirmacao_enviada = True
+                    except WebDriverException:
+                        pass
+        else:
+            # Antes da janela de gravação, permite somente confirmações que
+            # não sejam OK para não fechar um diálogo diferente por engano.
+            clicar_botao_dialogo([
+                "CONTINUAR", "CONFIRMAR", "PROSSEGUIR", "SIM", "YES",
+                "CONTINUE", "CONFIRM", "SUBSTITUIR", "REPLACE"
+            ])
+            if campo_encontrado and confirmacao_enviada:
+                print("JANELA DE GRAVAÇÃO FECHADA.")
+                return
+
+        time.sleep(0.35)
+
+    if not campo_encontrado:
+        raise TimeoutError("A janela de gravação do arquivo não foi localizada.")
+
+    # Aguarda o fechamento da janela e confirma diálogos adicionais, se houver.
+    limite_fechamento = time.time() + 90
+    while time.time() < limite_fechamento:
+        tratar_dialogos_pendentes()
+        try:
+            campos = driver.find_elements(By.ID, ID_NOME_ARQUIVO)
+            if not any(el.is_displayed() for el in campos):
+                print("CONFIRMAÇÃO DE GRAVAÇÃO CONCLUÍDA.")
+                return
+        except WebDriverException:
+            print("DIÁLOGO DE GRAVAÇÃO FECHADO.")
+            return
+        time.sleep(0.4)
+
+    raise TimeoutError("A janela de gravação não fechou após a confirmação.")
 
 
 def exportar_planilha():
     print("\nINICIANDO EXPORTAÇÃO DA MB52...")
 
-    clicar(ID_PLANILHA, 120)
+    # A exportação pode demorar bastante quando o SAP está processando o relatório.
+    clicar(ID_PLANILHA, 1200)
     print("JANELA DE EXPORTAÇÃO ABERTA.")
 
-    preencher(ID_NOME_EXPORTACAO, "TEMP")
-    clicar(ID_EXPORTAR, 30)
+    preencher(ID_NOME_EXPORTACAO, "TEMP", 120)
+    # Não confirma automaticamente o diálogo recém-aberto. Primeiro informa o nome.
+    clicar(ID_EXPORTAR, 120, tratar_apos=False)
 
     arquivo = preparar_arquivo()
     nome_final = arquivo.name
 
-    campo_nome = localizar(ID_NOME_ARQUIVO, 30)
+    print(f"INFORMANDO NOME DO ARQUIVO: {nome_final}")
+    campo_nome = localizar_aguardando_dialogos(ID_NOME_ARQUIVO, 120)
     campo_nome.click()
     campo_nome.send_keys(Keys.CONTROL, "a")
     campo_nome.send_keys(Keys.BACKSPACE)
     campo_nome.send_keys(nome_final)
-    campo_nome.send_keys(Keys.TAB)
 
+    # Confere se o nome foi realmente recebido antes de confirmar.
+    WebDriverWait(driver, 20, poll_frequency=0.2).until(
+        lambda d: (d.find_element(By.ID, ID_NOME_ARQUIVO).get_attribute("value") or "").strip() == nome_final
+    )
     confirmar_exportacao()
 
-    aguardar_download(arquivo)
+    # Até 20 minutos para o SAP preparar e o Edge concluir o arquivo.
+    aguardar_download(arquivo, tempo_limite=1200)
     print(f"ARQUIVO BAIXADO COM SUCESSO: {arquivo}")
 
     try:
-        clicar(ID_SAIR, 10)
-    except Exception:
-        pass
+        clicar(ID_SAIR, 30)
+    except Exception as erro:
+        print(f"AVISO: NÃO FOI POSSÍVEL FECHAR A TELA MB52: {erro}")
 
     fechar_aba_automacao()
 
@@ -577,40 +873,57 @@ def exportar_planilha():
 # EXECUÇÃO DA AUTOMAÇÃO
 # ============================================================
 
+def atualizar_status(status, detalhe=""):
+    """Grava estado simples para diagnóstico e eventual leitura pelo painel."""
+    try:
+        os.makedirs(PASTA_LOG, exist_ok=True)
+        with open(ARQUIVO_STATUS, "w", encoding="utf-8") as arquivo_status:
+            arquivo_status.write(f"{status}\n{time.strftime('%d/%m/%Y %H:%M:%S')}\n{detalhe}")
+    except OSError as erro:
+        print(f"AVISO: NÃO FOI POSSÍVEL ATUALIZAR STATUS: {erro}")
+
+
 def executar_automacao():
     global driver
+    inicio_total = time.time()
+    atualizar_status("EM_EXECUCAO", "Inicializando Edge e SAP Fiori")
 
     try:
-        inicio_total = time.time()
         print("PREPARANDO E CONECTANDO AO EDGE...")
         driver = preparar_e_conectar_edge()
         print(f"CONECTADO EM {time.time() - inicio_total:.2f}s.")
+        atualizar_status("EM_EXECUCAO", "Conectado ao SAP Fiori")
 
-        localizar_frame_mb52(driver, tempo_limite=90)
+        localizar_frame_mb52(driver, tempo_limite=180)
 
         print("PREENCHENDO TELA MB52...")
         preencher(ID_MATERIAL, "")
 
-        clicar(ID_SELECAO)
-        localizar(ID_ELIMINAR, 30)
-        clicar(ID_ELIMINAR)
+        clicar(ID_SELECAO, 60)
+        localizar(ID_ELIMINAR, 60)
+        clicar(ID_ELIMINAR, 60)
         transferir()
 
         preencher(ID_CENTRO, "RCG1")
-        preencher(ID_DEPOSITO, "")
+        selecionar_depositos()
         preencher(ID_LOTE, "")
-        clicar(ID_OPCAO)
+        clicar(ID_OPCAO, 60)
         preencher(ID_LAYOUT, "/LOG_AT")
 
         print("EXECUTANDO CONSULTA (F8)...")
-        clicar(ID_EXECUTAR, 30)
+        atualizar_status("EM_EXECUCAO", "Consulta MB52 enviada. Aguardando processamento e exportação.")
+        clicar(ID_EXECUTAR, 120)
 
         exportar_planilha()
-        print(f"\nAUTOMAÇÃO CONCLUÍDA EM {time.time() - inicio_total:.2f}s!")
+        duracao = time.time() - inicio_total
+        print(f"\nAUTOMAÇÃO CONCLUÍDA EM {duracao:.2f}s!")
+        atualizar_status("CONCLUIDO", f"Arquivo gerado com sucesso em {duracao:.1f}s")
 
     except Exception as erro:
-        print(f"\nERRO: {type(erro).__name__}")
-        print(erro)
+        detalhe = f"{type(erro).__name__}: {erro}"
+        print(f"\nERRO: {detalhe}")
+        atualizar_status("ERRO", detalhe)
+        raise
 
     finally:
         print("FIM DO PROCESSO.")
@@ -654,6 +967,8 @@ def main():
         return
 
     os.makedirs(PASTA_LOG, exist_ok=True)
+
+    atualizar_status("INICIANDO", "Processo MB52 iniciado")
 
     with open(ARQUIVO_LOG, "w", encoding="utf-8", buffering=1) as arquivo_log:
         with redirect_stdout(arquivo_log), redirect_stderr(arquivo_log):
