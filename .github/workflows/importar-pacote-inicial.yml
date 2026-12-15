@@ -3,7 +3,7 @@ name: Importar pacote inicial do aplicativo
 on:
   push:
     paths:
-      - "bootstrap/chunks/*.b64"
+      - "bootstrap/SOLICITACAO_MATERIAIS_ATUALIZADOR_1.0.0.zip"
 
 permissions:
   contents: write
@@ -17,36 +17,41 @@ jobs:
         with:
           ref: main
 
-      - name: Validar, reconstruir e extrair pacote
+      - name: Validar e extrair pacote inicial
         shell: bash
         run: |
           python - <<'PY'
           from pathlib import Path, PurePosixPath
-          import base64
+          import hashlib
           import json
           import os
           import stat
           import zipfile
 
-          pasta_chunks = Path("bootstrap/chunks")
-          chunks = sorted(pasta_chunks.glob("part_*.b64"))
-          if not chunks:
-              raise SystemExit("Nenhum fragmento do pacote foi encontrado.")
-          payload = "".join(p.read_text(encoding="ascii").strip() for p in chunks)
           archive = Path("bootstrap/SOLICITACAO_MATERIAIS_ATUALIZADOR_1.0.0.zip")
-          archive.write_bytes(base64.b64decode(payload, validate=True))
+          if not archive.is_file():
+              raise SystemExit("Pacote ZIP inicial não encontrado.")
 
           allowed_dirs = {"modulos", "py", "static", "templates", "atualizacoes"}
           allowed_root = {"README.md", "README_PUBLICACAO.md", ".gitignore",
                           "solicitar.vbs", "instalar_dependencias.bat"}
           blocked = {"py/mro.py"}
+          max_files = 500
+          max_uncompressed = 100 * 1024 * 1024
 
           with zipfile.ZipFile(archive) as z:
-              names = set()
-              for info in z.infolist():
+              infos = z.infolist()
+              if len(infos) > max_files:
+                  raise SystemExit("Pacote contém arquivos demais.")
+              total = sum(i.file_size for i in infos)
+              if total > max_uncompressed:
+                  raise SystemExit("Pacote excede o limite de tamanho descompactado.")
+
+              files = {}
+              for info in infos:
                   name = info.filename
                   p = PurePosixPath(name)
-                  if p.is_absolute() or ".." in p.parts or "\\" in name:
+                  if p.is_absolute() or ".." in p.parts or "\\\\" in name:
                       raise SystemExit(f"Caminho inseguro no pacote: {name}")
                   mode = (info.external_attr >> 16) & 0xFFFF
                   if stat.S_ISLNK(mode):
@@ -60,39 +65,46 @@ jobs:
                           raise SystemExit(f"Arquivo fora da lista permitida: {name}")
                   elif p.parts[0] not in allowed_dirs:
                       raise SystemExit(f"Pasta fora da lista permitida: {name}")
-                  names.add(name)
+                  if name in files:
+                      raise SystemExit(f"Arquivo duplicado no ZIP: {name}")
+                  files[name] = info
 
               manifest_name = "atualizacoes/manifest.json"
-              if manifest_name not in names:
+              if manifest_name not in files:
                   raise SystemExit("O pacote não contém atualizacoes/manifest.json.")
               manifest = json.loads(z.read(manifest_name).decode("utf-8"))
+              listed = set()
               for item in manifest.get("files", []):
                   path = item.get("path", "")
-                  if path not in names:
-                      raise SystemExit(f"Arquivo do manifesto ausente no pacote: {path}")
+                  if path in listed:
+                      raise SystemExit(f"Arquivo duplicado no manifesto: {path}")
+                  listed.add(path)
+                  if path not in files:
+                      raise SystemExit(f"Arquivo do manifesto ausente no ZIP: {path}")
                   if path in blocked:
                       raise SystemExit(f"Manifesto tenta publicar arquivo protegido: {path}")
+                  content = z.read(files[path])
+                  digest = hashlib.sha256(content).hexdigest()
+                  if digest != item.get("sha256"):
+                      raise SystemExit(f"Hash SHA-256 divergente no pacote: {path}")
+                  if len(content) != int(item.get("size", -1)):
+                      raise SystemExit(f"Tamanho divergente no pacote: {path}")
 
-              for info in z.infolist():
-                  if info.is_dir():
-                      continue
-                  dest = os.path.abspath(info.filename)
-                  root = os.path.abspath(".") + os.sep
-                  if not dest.startswith(root):
-                      raise SystemExit(f"Destino inseguro: {info.filename}")
-                  os.makedirs(os.path.dirname(dest), exist_ok=True)
-                  with z.open(info) as src, open(dest, "wb") as dst:
-                      dst.write(src.read())
+              if not manifest.get("version") or not listed:
+                  raise SystemExit("Manifesto sem versão ou sem arquivos distribuíveis.")
+
+              for name, info in files.items():
+                  dest = Path(name)
+                  dest.parent.mkdir(parents=True, exist_ok=True)
+                  with z.open(info) as src, dest.open("wb") as dst:
+                      while True:
+                          chunk = src.read(1024 * 1024)
+                          if not chunk:
+                              break
+                          dst.write(chunk)
 
           archive.unlink()
-          for p in chunks:
-              p.unlink()
-          try:
-              pasta_chunks.rmdir()
-              Path("bootstrap").rmdir()
-          except OSError:
-              pass
-          print(f"Pacote validado e extraído: versão {manifest['version']}, {len(manifest['files'])} arquivos monitorados.")
+          print(f"Pacote validado e extraído: versão {manifest['version']}, {len(listed)} arquivos monitorados.")
           PY
 
       - name: Registrar versão inicial
