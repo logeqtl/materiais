@@ -1,0 +1,183 @@
+{
+  "version": "1.0.0",
+  "published_at": "2026-12-15T13:55:11+00:00",
+  "notes": [
+    "Versão inicial do atualizador incremental."
+  ],
+  "files": [
+    {
+      "path": "instalar_dependencias.bat",
+      "source": "instalar_dependencias.bat",
+      "sha256": "405bf28cf396a5e21693669bf1146172fae20533e5d1abb8c664f42449e4b5ea",
+      "size": 11353
+    },
+    {
+      "path": "modulos/__init__.py",
+      "source": "modulos/__init__.py",
+      "sha256": "50a7bcac1ac2bd022a30152ac73cd651fe134239b2a803aa6647015e9eb4388d",
+      "size": 30
+    },
+    {
+      "path": "modulos/agenda.py",
+      "source": "modulos/agenda.py",
+      "sha256": "3e0d93e342553ee137a95099453be7365596651e59ae568ab88182d9473caa8b",
+      "size": 2941
+    },
+    {
+      "path": "modulos/estado.py",
+      "source": "modulos/estado.py",
+      "sha256": "8d0362ca055f95de26bc5f3be669b6c310023696ef9269b9eec8c53eb883d263",
+      "size": 1357
+    },
+    {
+      "path": "modulos/mod_atendimento.py",
+      "source": "modulos/mod_atendimento.py",
+      "sha256": "e4aaf6ff14e552a152b794fded42de779ea7b253b17da7f76d5c64b9969ea8fb",
+      "size": 16553
+    },
+    {
+      "path": "modulos/mod_atualizacao.py",
+      "source": "modulos/mod_atualizacao.py",
+      "sha256": "3c5ed0ebc7df455c4e941fe7c9b86eb3daa2a3a6ad79668f1d68774b930328a4",
+      "size": 6973
+    },
+    {
+      "path": "modulos/mod_base.py",
+      "source": "modulos/mod_base.py",
+      "sha256": "ec8ad4e7a9149b76705ae08de2e6a8cd5282b7549f103954d8d9962994e5593d",
+      "size": 1007
+    },
+    {
+      "path": "modulos/mod_cn52n.py",
+      "source": "modulos/mod_cn52n.py",
+      "sha256": "f68e411ea3023920360f6967c77d476112aab47d9da381c897fb638c45076c24",
+      "size": 25653
+    },
+    {
+      "path": "modulos/mod_mb52.py",
+      "source": "modulos/mod_mb52.py",
+      "sha256": "d361f299cd0540f6d7a31a468e33fc7108d34f32a71a41095d3953db5b707877",
+      "size": 4379
+    },
+    {
+      "path": "modulos/mod_saldo.py",
+      "source": "modulos/mod_saldo.py",
+      "sha256": "e277654d64363a89b2430168a18d8eb418099091606a36fd816f873ee7bcdd0f",
+      "size": 13442
+    },
+    {
+      "path": "modulos/mod_shrpnt.py",
+      "source": "modulos/mod_shrpnt.py",
+      "sha256": "611b0b16e31c8e1c8d728a52d50bec03e60f45195c4bb8bdc1c5259e4ad6a63b",
+      "size": 40123
+    },
+    {
+      "path": "modulos/mod_zmm.py",
+      "source": "modulos/mod_zmm.py",
+      "sha256": "f39db6a003bd2f3dfa05ffeabf9eba0b3283a42ffb4521f688181b34c970eda2",
+      "size": 234
+    },
+    {
+      "path": "py/atualizador.py",
+      "source": "py/atualizador.py",
+      "sha256": "23790a3185c0b67ded476fa6b454ab78e1bf4b6d5b782c21f46f4d44f4438f5e",
+      "size": 10999
+    },
+    {
+      "path": "py/cn52n.py",
+      "source": "py/cn52n.py",
+      "sha256": "8ec2ba73af888620b6d01ddd60eab0b98331d74bee802545be8d33aaca749a50",
+      "size": 23398
+    },
+    {
+      "path": "py/mb52.py",
+      "source": "py/mb52.py",
+      "sha256": "afc08f8132bc48e66e9e1dfaaba83571ef8efeab36fd8061c923b3c7b8c8f394",
+      "size": 19805
+    },
+    {
+      "path": "py/publicar_atualizacao.py",
+      "source": "py/publicar_atualizacao.py",
+      "sha256": "763af13e556365cbcace5b1bbd3a68865e89da4c29d47fe00133af08bf9e33f1",
+      "size": 3526
+    },
+    {
+      "path": "py/servidor.py",
+      "source": "py/servidor.py",
+      "sha256": "36f743e4585598717fba4ee9953a708cf8be989eaeafec4e883e3209118991aa",
+      "size": 34340
+    },
+    {
+      "path": "py/shrpnt.py",
+      "source": "py/shrpnt.py",
+      "sha256": "c6f1e7877c99f899cadf5a5a1e9c5ffd878bfe6279779a96b45f8f0c0ab05a7c",
+      "size": 10214
+    },
+    {
+      "path": "solicitar.vbs",
+      "source": "solicitar.vbs",
+      "sha256": "4af74857f8c647b83df2b13ce59571cab14630154d0be25083ff873b1f9b3d6c",
+      "size": 3314
+    },
+    {
+      "path": "static/atualizacao.js",
+      "source": "static/atualizacao.js",
+      "sha256": "bd33f755f6ef26fc84d708665ccfdc176666167617523aca6a34bb8b43269cf8",
+      "size": 5230
+    },
+    {
+      "path": "static/fila.js",
+      "source": "static/fila.js",
+      "sha256": "8483182578837c8291c10e84a750b1241f1664f7c73f901d7c49174ab8dffe1e",
+      "size": 17908
+    },
+    {
+      "path": "static/grade.js",
+      "source": "static/grade.js",
+      "sha256": "5a3b1a52da98e6605169f702e93a0daca39009571fc60ffe069a0657f25711eb",
+      "size": 40987
+    },
+    {
+      "path": "static/historico.js",
+      "source": "static/historico.js",
+      "sha256": "d1a78777e9a7a18912ba1112f49569ff21c3b575dad3425bf4616dc068c8e10c",
+      "size": 20830
+    },
+    {
+      "path": "static/layout.js",
+      "source": "static/layout.js",
+      "sha256": "62b2d6917918d222e8301f1ef9eb1b584f45206568a886af6c115d33434f8abf",
+      "size": 13487
+    },
+    {
+      "path": "static/operacao.css",
+      "source": "static/operacao.css",
+      "sha256": "41d8aabf1368683f377d12e66d6c5d5aa38cb81cfe601c22485d7e3357758ae6",
+      "size": 19199
+    },
+    {
+      "path": "static/operacao.js",
+      "source": "static/operacao.js",
+      "sha256": "6ddd29d54814883ab00c27e41bef6678ad3d017511365b85484164a5346d3ec1",
+      "size": 19914
+    },
+    {
+      "path": "templates/index.html",
+      "source": "templates/index.html",
+      "sha256": "38dd12aa494e498592c2b12e113ec941fa3a07ebc04e2e25f85f1c10562740a5",
+      "size": 167900
+    },
+    {
+      "path": "templates/solicitar.ico",
+      "source": "templates/solicitar.ico",
+      "sha256": "27936e916017be51f8025ec9ed5c8d05595f91def234c1bb3b8a37acb28e1e55",
+      "size": 41086
+    },
+    {
+      "path": "templates/solicitar.png",
+      "source": "templates/solicitar.png",
+      "sha256": "cd39d170908f7ed3e1937e262ff3ec587538ba3fd0124ce5c602d155e44b79a8",
+      "size": 11107
+    }
+  ]
+}
