@@ -40,8 +40,6 @@ jobs:
 
       - name: Atualizar versão e manifesto automaticamente
         shell: bash
-        env:
-          MENSAGEM_COMMIT: \${{ github.event.head_commit.message }}
         run: |
           set -euo pipefail
 
@@ -108,8 +106,7 @@ jobs:
           PY
           )"
 
-            NOTA="$(printf '%s' "\${MENSAGEM_COMMIT:-Atualização do aplicativo}" | head -n 1 | cut -c1-180)"
-            python py/publicar_atualizacao.py "$NOVA_VERSAO" --note "$NOTA"
+            python py/publicar_atualizacao.py "$NOVA_VERSAO" --note "Atualização automática de arquivos do aplicativo"
 
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
