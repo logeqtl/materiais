@@ -1,8 +1,8 @@
 {
-  "version": "1.0.0",
-  "published_at": "2026-12-15T13:55:11+00:00",
+  "version": "1.0.1",
+  "published_at": "2026-12-15T14:10:46+00:00",
   "notes": [
-    "Versão inicial do atualizador incremental."
+    "Indicador visual de atualização disponível no menu, com ponto laranja compacto e pulsante."
   ],
   "files": [
     {
@@ -122,8 +122,8 @@
     {
       "path": "static/atualizacao.js",
       "source": "static/atualizacao.js",
-      "sha256": "bd33f755f6ef26fc84d708665ccfdc176666167617523aca6a34bb8b43269cf8",
-      "size": 5230
+      "sha256": "9445cdf60346fa8ff3d2b6a432ed920f5e51769831f8c38ed9f61488b5e24d30",
+      "size": 5233
     },
     {
       "path": "static/fila.js",
@@ -164,8 +164,8 @@
     {
       "path": "templates/index.html",
       "source": "templates/index.html",
-      "sha256": "38dd12aa494e498592c2b12e113ec941fa3a07ebc04e2e25f85f1c10562740a5",
-      "size": 167900
+      "sha256": "3a1bfbc48b132de5dc7f31b3c5785f630e2fb16b3f41ebe241727b6e4330c53e",
+      "size": 168381
     },
     {
       "path": "templates/solicitar.ico",
