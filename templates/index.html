@@ -462,6 +462,14 @@ td.st:hover .pill{transform:scale(1.04);box-shadow:0 6px 12px -6px var(--c)}
 }
 
 </style>
+
+<style>
+#btnAtualizacao{position:relative}
+#btnAtualizacao.update-available::after{
+  content:"";position:absolute;right:5px;top:5px;width:7px;height:7px;
+  border-radius:50%;background:#f28c28;border:2px solid #fff
+}
+</style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -526,6 +534,12 @@ td.st:hover .pill{transform:scale(1.04);box-shadow:0 6px 12px -6px var(--c)}
     <button class="nv tip-r" data-go="ZMM" data-tip="ZMM · Relatórios de materiais" aria-label="ZMM"><svg class="ic"><use href="#i-chart"/></svg></button>
     <button class="nv tip-r" data-go="hist" data-tip="Histórico de solicitação" aria-label="Histórico de solicitação"><svg class="ic"><use href="#i-history"/></svg></button>
     <button class="nv tip-r" data-go="BASE" data-tip="Base geral" aria-label="Base geral"><svg class="ic"><use href="#i-calendar"/></svg></button>
+    <button class="nv tip-r" id="btnAtualizacao" type="button" data-tip="ATUALIZAÇÃO DO SISTEMA" aria-label="ATUALIZAÇÃO DO SISTEMA">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 15V3m0 12-4-4m4 4 4-4M5 20h14a2 2 0 0 0 2-2v-1"/>
+      </svg>
+      <span class="nb" id="nbUpdate"></span>
+    </button>
   </div>
   <div class="srv tip-r" data-tip="Servidor conectado"></div>
 </nav>
@@ -725,6 +739,7 @@ td.st:hover .pill{transform:scale(1.04);box-shadow:0 6px 12px -6px var(--c)}
 <script src="/static/grade.js?v=20261215.4"></script>
 <script src="/static/operacao.js?v=20261215.4"></script>
 <script src="/static/fila.js?v=20261215.4"></script>
+<script src="/static/atualizacao.js?v=1.0.0"></script>
 
 <script>
 document.querySelectorAll('.grade-toggle').forEach(function(button){

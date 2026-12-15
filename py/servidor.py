@@ -47,6 +47,7 @@ from modulos.mod_saldo import bp_saldo
 from modulos.mod_cn52n import bp_cn52n
 from modulos.mod_zmm import bp_zmm
 from modulos.mod_base import bp_base
+from modulos.mod_atualizacao import bp_atualizacao
 
 from modulos.mod_atendimento import bp_atendimento, configurar_sessao, VERSAO_ATENDIMENTO
 
@@ -63,6 +64,7 @@ app.register_blueprint(bp_saldo)
 app.register_blueprint(bp_cn52n)
 app.register_blueprint(bp_zmm)
 app.register_blueprint(bp_base)
+app.register_blueprint(bp_atualizacao)
 
 from modulos.estado import ESTADO, normalizar_texto
 
