@@ -1,0 +1,89 @@
+name: Publicar versão inicial e pacote de instalação
+
+on:
+  push:
+    paths:
+      - "bootstrap/GERAR_MANIFESTO.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Gerar manifesto inicial
+        shell: bash
+        run: |
+          if [ -f atualizacoes/manifest.json ]; then
+            echo "O manifesto já existe. Esta publicação inicial não pode ser repetida."
+            exit 1
+          fi
+          python py/publicar_atualizacao.py 1.0.0 --note "Versão inicial do atualizador incremental."
+
+      - name: Publicar manifesto na branch main
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add atualizacoes/manifest.json
+          git commit -m "Publicar manifesto inicial 1.0.0"
+          git push origin HEAD:main
+
+      - name: Montar pacote inicial sem arquivos locais
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import zipfile
+
+          raiz = Path(".")
+          destino = Path("dist/SOLICITACAO_MATERIAIS_BOOTSTRAP_1.0.0.zip")
+          destino.parent.mkdir(parents=True, exist_ok=True)
+          arquivos = []
+
+          for pasta in ("modulos", "py", "static", "templates"):
+              for item in (raiz / pasta).rglob("*"):
+                  if not item.is_file() or item.is_symlink():
+                      continue
+                  rel = item.as_posix()
+                  if rel == "py/mro.py" or "__pycache__" in item.parts:
+                      continue
+                  if item.suffix.lower() in {".pyc", ".pyo"}:
+                      continue
+                  arquivos.append(item)
+
+          for nome in (
+              "solicitar.vbs",
+              "instalar_dependencias.bat",
+              "README.md",
+              "README_PUBLICACAO.md",
+              "atualizacoes/manifest.json",
+          ):
+              item = raiz / nome
+              if item.is_file():
+                  arquivos.append(item)
+
+          if not any(p.as_posix() == "atualizacoes/manifest.json" for p in arquivos):
+              raise SystemExit("O manifesto não foi incluído no pacote.")
+
+          with zipfile.ZipFile(destino, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+              for item in sorted(set(arquivos), key=lambda p: p.as_posix()):
+                  z.write(item, item.as_posix())
+
+          print(f"Pacote criado: {destino} ({destino.stat().st_size} bytes)")
+          print(f"Arquivos incluídos: {len(arquivos)}")
+          PY
+
+      - name: Disponibilizar pacote de instalação inicial
+        uses: actions/upload-artifact@v4
+        with:
+          name: SOLICITACAO_MATERIAIS_BOOTSTRAP_1.0.0
+          path: dist/SOLICITACAO_MATERIAIS_BOOTSTRAP_1.0.0.zip
+          if-no-files-found: error
+          retention-days: 30
