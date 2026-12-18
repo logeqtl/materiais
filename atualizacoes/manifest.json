@@ -1,6 +1,6 @@
 {
-  "version": "1.0.4",
-  "published_at": "2026-12-15T19:02:38+00:00",
+  "version": "1.0.5",
+  "published_at": "2026-12-18T19:43:59+00:00",
   "notes": [
     "Atualização automática de arquivos do aplicativo"
   ],
@@ -38,8 +38,8 @@
     {
       "path": "modulos/mod_atualizacao.py",
       "source": "modulos/mod_atualizacao.py",
-      "sha256": "3c5ed0ebc7df455c4e941fe7c9b86eb3daa2a3a6ad79668f1d68774b930328a4",
-      "size": 6973
+      "sha256": "b7bde704d1f01b2477bbf21a94e31c1c75edc1f24efb25616cdb63c1838ef3d3",
+      "size": 7957
     },
     {
       "path": "modulos/mod_base.py",
@@ -80,8 +80,8 @@
     {
       "path": "py/atualizador.py",
       "source": "py/atualizador.py",
-      "sha256": "23790a3185c0b67ded476fa6b454ab78e1bf4b6d5b782c21f46f4d44f4438f5e",
-      "size": 10999
+      "sha256": "36251283ef8dd66a6dd0b70108a8580be28b3a812e1b3479c01ad057aa7813b1",
+      "size": 12068
     },
     {
       "path": "py/cn52n.py",
@@ -98,8 +98,8 @@
     {
       "path": "py/publicar_atualizacao.py",
       "source": "py/publicar_atualizacao.py",
-      "sha256": "763af13e556365cbcace5b1bbd3a68865e89da4c29d47fe00133af08bf9e33f1",
-      "size": 3526
+      "sha256": "7527e2a00b5cf7641ddc968cc2590f8b115716d2945f8106342ffb1b67d409a2",
+      "size": 5293
     },
     {
       "path": "py/servidor.py",
