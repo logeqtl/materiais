@@ -22,14 +22,23 @@ MANIFEST_URL = (
 )
 ARQUIVO_VERSAO = RAIZ / "atualizador" / "versao.json"
 
-# Somente estes caminhos podem ser substituídos por uma atualização remota.
-# Pastas e arquivos locais (dados, histórico, cadastros, logs e credenciais)
-# não fazem parte da lista permitida.
-PASTAS_PERMITIDAS = {"modulos", "py", "static", "templates"}
-ARQUIVOS_RAIZ_PERMITIDOS = {"solicitar.vbs", "instalar_dependencias.bat"}
-CAMINHOS_BLOQUEADOS = {
+# O manifesto pode incluir qualquer arquivo rastreado do aplicativo.
+# Dados locais, infraestrutura, documentação e credenciais permanecem protegidos.
+COMPONENTES_BLOQUEADOS = {
+    ".git", ".github", "atualizacoes", "bootstrap",
+    "dados", "json", "historico", "atd", "iqy", "log",
+    "backup", "backups", "atualizador", "node_modules",
+    ".venv", "venv", "__pycache__", "dist", "build",
+}
+ARQUIVOS_BLOQUEADOS = {
+    ".gitignore", "README.md", "README_PUBLICACAO.md",
     "py/mro.py",  # contém endereço particular do SharePoint, mantido localmente
 }
+EXTENSOES_BLOQUEADAS = {
+    ".csv", ".xlsx", ".xls", ".xlsm", ".sqlite", ".sqlite3",
+    ".db", ".log", ".pyc", ".pyo", ".token", ".key", ".pem",
+}
+NOMES_BLOQUEADOS = {".env", "credentials.json", "token.json"}
 RE_SHA256 = re.compile(r"^[a-f0-9]{64}$")
 
 
@@ -65,15 +74,24 @@ def _caminho_seguro(relativo):
     if p.is_absolute() or any(parte in ("", ".", "..") for parte in p.parts):
         raise ValueError("Caminho fora da pasta do aplicativo.")
     normalizado = p.as_posix()
-    if normalizado in CAMINHOS_BLOQUEADOS:
+    if normalizado in ARQUIVOS_BLOQUEADOS:
         raise ValueError("O manifesto tentou substituir um arquivo local protegido.")
-    if len(p.parts) == 1 and p.parts[0] in ARQUIVOS_RAIZ_PERMITIDOS:
-        return p
-    if len(p.parts) >= 2 and p.parts[0] in PASTAS_PERMITIDAS:
-        if p.parts[0] == "py" and p.parts[1] == "mro.py":
-            raise ValueError("O arquivo particular py/mro.py é protegido.")
-        return p
-    raise ValueError(f"Arquivo não autorizado para atualização: {normalizado}")
+    if any(parte in COMPONENTES_BLOQUEADOS for parte in p.parts):
+        raise ValueError(f"Área local ou de infraestrutura protegida: {normalizado}")
+    if any(parte.startswith(".") for parte in p.parts):
+        raise ValueError(f"Arquivos ocultos não são distribuídos: {normalizado}")
+    nome = p.name.lower()
+    if nome in NOMES_BLOQUEADOS or nome.startswith(".env."):
+        raise ValueError(f"Arquivo de credencial protegido: {normalizado}")
+    if p.suffix.lower() in EXTENSOES_BLOQUEADAS:
+        raise ValueError(f"Arquivo de dados locais protegido: {normalizado}")
+    for parte in p.parts:
+        if parte.rstrip(" .") != parte or any(c in parte for c in '<>:"|?*'):
+            raise ValueError(f"Nome de arquivo inválido no Windows: {normalizado}")
+        reservado = parte.split(".")[0].upper()
+        if reservado in {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}:
+            raise ValueError(f"Nome reservado no Windows: {normalizado}")
+    return p
 
 
 def _hash_local(caminho):

@@ -19,9 +19,21 @@ REPOSITORIO = "logeqtl/materiais"
 BRANCH = "main"
 VERSAO_FILE = RAIZ / "atualizador" / "versao.json"
 LOG_FILE = RAIZ / "log" / "atualizador.log"
-PASTAS_PERMITIDAS = {"modulos", "py", "static", "templates"}
-ARQUIVOS_RAIZ_PERMITIDOS = {"solicitar.vbs", "instalar_dependencias.bat"}
-CAMINHOS_BLOQUEADOS = {"py/mro.py"}
+COMPONENTES_BLOQUEADOS = {
+    ".git", ".github", "atualizacoes", "bootstrap",
+    "dados", "json", "historico", "atd", "iqy", "log",
+    "backup", "backups", "atualizador", "node_modules",
+    ".venv", "venv", "__pycache__", "dist", "build",
+}
+ARQUIVOS_BLOQUEADOS = {
+    ".gitignore", "README.md", "README_PUBLICACAO.md",
+    "py/mro.py",
+}
+EXTENSOES_BLOQUEADAS = {
+    ".csv", ".xlsx", ".xls", ".xlsm", ".sqlite", ".sqlite3",
+    ".db", ".log", ".pyc", ".pyo", ".token", ".key", ".pem",
+}
+NOMES_BLOQUEADOS = {".env", "credentials.json", "token.json"}
 
 
 def registrar(mensagem):
@@ -41,15 +53,24 @@ def caminho_seguro(relativo):
     if p.is_absolute() or any(x in ("", ".", "..") for x in p.parts):
         raise ValueError("Tentativa de sair da pasta do aplicativo.")
     normalizado = p.as_posix()
-    if normalizado in CAMINHOS_BLOQUEADOS:
+    if normalizado in ARQUIVOS_BLOQUEADOS:
         raise ValueError("Arquivo local protegido.")
-    if len(p.parts) == 1 and p.parts[0] in ARQUIVOS_RAIZ_PERMITIDOS:
-        return p
-    if len(p.parts) >= 2 and p.parts[0] in PASTAS_PERMITIDAS:
-        if p.parts[0] == "py" and p.parts[1] == "mro.py":
-            raise ValueError("Arquivo py/mro.py protegido.")
-        return p
-    raise ValueError(f"Arquivo não autorizado: {normalizado}")
+    if any(parte in COMPONENTES_BLOQUEADOS for parte in p.parts):
+        raise ValueError(f"Área local ou de infraestrutura protegida: {normalizado}")
+    if any(parte.startswith(".") for parte in p.parts):
+        raise ValueError(f"Arquivos ocultos não são distribuídos: {normalizado}")
+    nome = p.name.lower()
+    if nome in NOMES_BLOQUEADOS or nome.startswith(".env."):
+        raise ValueError(f"Arquivo de credencial protegido: {normalizado}")
+    if p.suffix.lower() in EXTENSOES_BLOQUEADAS:
+        raise ValueError(f"Arquivo de dados locais protegido: {normalizado}")
+    for parte in p.parts:
+        if parte.rstrip(" .") != parte or any(c in parte for c in '<>:"|?*'):
+            raise ValueError(f"Nome de arquivo inválido no Windows: {normalizado}")
+        reservado = parte.split(".")[0].upper()
+        if reservado in {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}:
+            raise ValueError(f"Nome reservado no Windows: {normalizado}")
+    return p
 
 
 def sha256_bytes(dados):
