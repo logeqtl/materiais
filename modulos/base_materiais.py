@@ -16,7 +16,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 ARQUIVO_LOCAL = RAIZ / "dados" / "materiais.csv"
 URL_MANIFESTO = "https://raw.githubusercontent.com/logeqtl/materiais/main/atualizacoes/base-materiais.json"
 URL_CSV = "https://raw.githubusercontent.com/logeqtl/materiais/main/dados/materiais.csv"
-INTERVALO_SEGUNDOS = 1800
+INTERVALO_SEGUNDOS = 7 * 24 * 60 * 60  # 1 semana
 LIMITE_BYTES = 30 * 1024 * 1024
 
 
@@ -82,7 +82,7 @@ def verificar_base_materiais():
 
 
 def iniciar_monitoramento_base(limpar_cache=None):
-    """Consulta ao iniciar e repete a cada 30 minutos, sem bloquear o servidor."""
+    """Consulta ao iniciar e repete semanalmente, sem bloquear o servidor."""
     def monitorar():
         while True:
             try:
