@@ -1,6 +1,6 @@
 {
-  "version": "1.0.6",
-  "published_at": "2026-12-21T13:02:09+00:00",
+  "version": "1.0.7",
+  "published_at": "2026-12-21T13:04:16+00:00",
   "notes": [
     "Atualização automática de arquivos do aplicativo"
   ],
@@ -26,8 +26,8 @@
     {
       "path": "modulos/base_materiais.py",
       "source": "modulos/base_materiais.py",
-      "sha256": "c7de53383227a9906ec9128098148bef955421d6d3870fda3838b0b31d17506d",
-      "size": 3952
+      "sha256": "d35807341ade356fe67a7fbe0dd3f2ed7a321f54a20f74a49d83641eb163cf49",
+      "size": 3971
     },
     {
       "path": "modulos/estado.py",
