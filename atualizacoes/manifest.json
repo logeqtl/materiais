@@ -1,6 +1,6 @@
 {
-  "version": "1.0.5",
-  "published_at": "2026-12-18T19:43:59+00:00",
+  "version": "1.0.6",
+  "published_at": "2026-12-21T13:02:09+00:00",
   "notes": [
     "Atualização automática de arquivos do aplicativo"
   ],
@@ -22,6 +22,12 @@
       "source": "modulos/agenda.py",
       "sha256": "3e0d93e342553ee137a95099453be7365596651e59ae568ab88182d9473caa8b",
       "size": 2941
+    },
+    {
+      "path": "modulos/base_materiais.py",
+      "source": "modulos/base_materiais.py",
+      "sha256": "c7de53383227a9906ec9128098148bef955421d6d3870fda3838b0b31d17506d",
+      "size": 3952
     },
     {
       "path": "modulos/estado.py",
@@ -104,8 +110,8 @@
     {
       "path": "py/servidor.py",
       "source": "py/servidor.py",
-      "sha256": "36f743e4585598717fba4ee9953a708cf8be989eaeafec4e883e3209118991aa",
-      "size": 34340
+      "sha256": "eb9f6374d10989c11fe6820fb61281b3f6584b5bcdf803345bf4c4b14eecfcb0",
+      "size": 34884
     },
     {
       "path": "py/shrpnt.py",
