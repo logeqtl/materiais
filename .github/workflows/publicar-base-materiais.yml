@@ -1,10 +1,12 @@
 name: Publicar manifesto da base de materiais
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
       - "dados/materiais.csv"
+      - ".github/workflows/publicar-base-materiais.yml"
 
 permissions:
   contents: write
