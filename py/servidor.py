@@ -48,6 +48,7 @@ from modulos.mod_cn52n import bp_cn52n
 from modulos.mod_zmm import bp_zmm
 from modulos.mod_base import bp_base
 from modulos.mod_atualizacao import bp_atualizacao
+from modulos.base_materiais import iniciar_monitoramento_base
 
 from modulos.mod_atendimento import bp_atendimento, configurar_sessao, VERSAO_ATENDIMENTO
 
@@ -91,7 +92,7 @@ def _carregar_materiais():
             if codigo:
                 catalogo[codigo] = {
                     "descricao": str(item.get("DESCRICAO", "") or "").strip(),
-                    "unidade": str(item.get("UNID.", "") or "").strip(),
+                    "unidade": str(item.get("UNID", item.get("UNID.", "")) or "").strip(),
                 }
     return catalogo
 
@@ -755,6 +756,7 @@ def enviar_shrpnt_sharepoint():
 
 if __name__ == '__main__':
     try:
+        iniciar_monitoramento_base(_carregar_materiais.cache_clear)
         # USA UMA PORTA NOVA PARA NÃO REUTILIZAR UMA INSTÂNCIA LEGADA NA 5000.
         # SE A PORTA ESTIVER OCUPADA POR UM SERVIDOR ANTIGO, PROCURA A PRÓXIMA LIVRE.
         PORTA_SERVIDOR = selecionar_porta_servidor(5001, 5050)
