@@ -1,0 +1,44 @@
+name: Publicar manifesto da base de materiais
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "dados/materiais.csv"
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+      - name: Gerar manifesto
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          arquivo = Path("dados/materiais.csv")
+          conteudo = arquivo.read_bytes()
+          manifesto = {
+              "version": hashlib.sha256(conteudo).hexdigest()[:12],
+              "published_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+              "path": "dados/materiais.csv",
+              "sha256": hashlib.sha256(conteudo).hexdigest(),
+              "size": len(conteudo)
+          }
+          destino = Path("atualizacoes/base-materiais.json")
+          destino.parent.mkdir(parents=True, exist_ok=True)
+          destino.write_text(json.dumps(manifesto, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+      - name: Publicar manifesto
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add atualizacoes/base-materiais.json
+          git diff --cached --quiet || git commit -m "Atualizar manifesto da base de materiais"
+          git push
