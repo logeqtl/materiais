@@ -38,3 +38,8 @@ Thumbs.db
 desktop.ini
 *.tmp
 *.bak
+
+# Distribuir somente a base oficial de materiais; demais CSVs continuam locais
+!dados/
+dados/*
+!dados/materiais.csv
