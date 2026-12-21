@@ -85,7 +85,15 @@ AREA_PARA_COLUNA = {
 def _carregar_materiais():
     """Carrega o catálogo CSV uma única vez por execução do servidor."""
     catalogo = {}
-    with open(ARQUIVO_MATERIAIS, "r", encoding="utf-8-sig", newline="") as arquivo:
+    # Compatibilidade com instalações anteriores, que mantinham o CSV na raiz.
+    # Quando a nova base em /dados chegar, ela passa a ter prioridade.
+    arquivo_materiais = ARQUIVO_MATERIAIS
+    if not os.path.isfile(arquivo_materiais):
+        arquivo_legado = os.path.join(BASE_DIR, "materiais.csv")
+        if os.path.isfile(arquivo_legado):
+            arquivo_materiais = arquivo_legado
+
+    with open(arquivo_materiais, "r", encoding="utf-8-sig", newline="") as arquivo:
         leitor = csv.DictReader(arquivo, delimiter=";")
         for item in leitor:
             codigo = str(item.get("MATERIAL", "")).strip()
