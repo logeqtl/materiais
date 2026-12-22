@@ -1,6 +1,6 @@
 {
-  "version": "1.0.7",
-  "published_at": "2026-12-21T13:04:16+00:00",
+  "version": "1.0.8",
+  "published_at": "2026-12-22T17:35:59+00:00",
   "notes": [
     "Atualização automática de arquivos do aplicativo"
   ],
@@ -82,6 +82,12 @@
       "source": "modulos/mod_zmm.py",
       "sha256": "f39db6a003bd2f3dfa05ffeabf9eba0b3283a42ffb4521f688181b34c970eda2",
       "size": 234
+    },
+    {
+      "path": "provisorio/m",
+      "source": "provisorio/m",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "size": 1
     },
     {
       "path": "py/atualizador.py",
