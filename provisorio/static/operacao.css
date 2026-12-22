@@ -1,0 +1,476 @@
+[hidden]{display:none!important}
+.srOnly{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+:disabled{cursor:default}
+.queueLink,.areaLista{display:flex;align-items:center;gap:10px;background:var(--card-2);color:var(--ink);border:0;cursor:pointer;text-align:left}
+.queueLink{width:100%;padding:12px 14px;margin-bottom:8px;border-radius:16px;font-weight:650}
+.queueLink .ic:last-child:not(:first-child){margin-left:auto}
+.queueLink:hover,.areaLista:hover{background:var(--enc-f)}
+.staticHead,.areabtn:disabled{cursor:default}
+.areaLista{padding:10px;width:100%;margin:5px 0;border-radius:16px}
+.areaLista span:last-child{margin-left:auto;color:var(--ink-3)}
+.areaLista strong{font-size:13px;font-weight:650}
+#pg-fila .rail-body,#pg-base .rail-body,#moduleRail{padding:20px}
+#cardsFila,#baseAgenda{scroll-padding:4px}
+.queueCard,.agendaDay,.hmain>.panel,.hmain>.grid2,.hmain>.tiles{flex-shrink:0}
+.cardHead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.cardHead h3,.agendaDay h3{font-size:18px;letter-spacing:-.02em}
+.cardHead>div{flex:1}
+.small.bubble{width:40px;height:40px;border-radius:14px}
+.small.amber{background:var(--ag-f);color:var(--ag-t)}
+.small.green,.small.teal{background:var(--enc-f);color:var(--enc-t)}
+.small.violet{background:var(--can-f);color:var(--can-t)}
+.small.blue{background:var(--sky-f);color:var(--sky-t)}
+.sub,.agendaRow span,.semLinhas{color:var(--ink-3);font-size:13px}
+.qtyBadge{border-radius:30px;padding:5px 12px;background:var(--card-2);color:var(--ink-2);white-space:nowrap;font-size:12px}
+.cardControls{display:flex;align-items:center;gap:12px;margin:16px 0 10px}
+.cardControls .search{flex:1;max-width:440px;height:37px;background:var(--card-2);box-shadow:none}
+.cardControls .search input{width:100%}
+.dataScroll{max-height:280px;overflow:auto;border:1px solid var(--line-2);border-radius:14px;scrollbar-width:thin}
+table.compact{font-size:12px}
+table.compact th,table.compact td{padding:6px 10px;height:32px}
+table.t th:nth-child(2),table.t td:nth-child(2){display:table-cell}
+.cardActions,.paginador{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cardActions{margin-top:12px}.cardCount{margin-right:auto}
+.cardActions .btn{height:36px;font-size:12.5px}
+.paginador{justify-content:flex-end;margin-top:8px}
+.paginador .chip:disabled,.btn:disabled{opacity:.45}
+.semLinhas,.cardErro{padding:18px 4px 6px}
+.cardErro{color:var(--sem-t);white-space:pre-line}
+.agendaRow{display:grid;grid-template-columns:minmax(120px,1fr) 3fr;padding:10px 0;border-bottom:1px solid var(--line-2);gap:12px}
+.agendaRow:last-child{border:0}
+.customDates{margin:12px 0;color:var(--ink-2);font-size:13px}
+.customDates summary{cursor:pointer}.customDates form{display:flex;flex-wrap:wrap;align-items:end;gap:8px}
+.customDates label,.campo{display:grid;gap:4px;font-size:12px;margin:8px 0}
+.customDates input,.campo select,.cell-editor{font:inherit;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:6px;background:var(--card-2);min-width:0}
+#operation{margin:auto;width:min(390px,calc(100vw - 24px));border:none;border-radius:24px;padding:24px;color:var(--ink);background:var(--card);box-shadow:var(--sh-l)}
+#operation h3{margin-bottom:18px}.dialogClose{float:right;border:0;background:var(--card-2);width:30px;height:30px;border-radius:50%;cursor:pointer;font-weight:bold}
+#operation::backdrop,.waitOverlay{background:rgba(24,35,31,.24);backdrop-filter:blur(2px)}
+#operation fieldset{border:none;margin:14px 0 20px}#operation legend{font-size:12px;color:var(--ink-3);margin-bottom:6px}
+.dayChecks,.opcoes{display:flex;gap:8px;flex-wrap:wrap}.dayChecks label{display:flex;align-items:center;gap:4px;background:var(--card-2);border-radius:10px;padding:6px}
+.opcoes{flex-direction:column}.waitOverlay{position:fixed;inset:0;z-index:130;display:grid;place-items:center}
+.waitOverlay>div{border-radius:22px;padding:20px 26px;background:white;box-shadow:var(--sh-l);display:flex;align-items:center;gap:12px}
+.waitOverlay i{width:24px;height:24px;border:3px solid var(--track);border-top-color:var(--enc);border-radius:50%;animation:rot .7s linear infinite}
+.t .cell-selected{background:var(--sky-f);box-shadow:inset 0 0 0 1px var(--sky)}
+.t .cell-selection-anchor{outline:2px solid var(--sky-t);outline-offset:-2px}
+.cell-editor{min-width:90px;width:100%}
+.t .cn52n-valid-cell{color:var(--enc-t);font-weight:700;background:transparent!important}
+.t .cn52n-invalid-cell{color:var(--sem-t);font-weight:700;background:transparent!important}
+.t .qtd-parcial-alerta{color:#D97706;font-weight:700;background:transparent}
+#tbl .cell-selected{box-shadow:inset 0 0 0 2px var(--sky)}
+.th-inner{display:flex;align-items:center;gap:4px}
+.color-filter-trigger{height:22px;width:22px;border:none;background:var(--card-2);border-radius:50%;padding:4px;cursor:pointer}
+.color-filter-trigger.active,.colorMenu .is-active{background:var(--sky-f)}
+.color-filter-trigger svg{width:100%}
+.toolbar{flex-wrap:wrap;min-height:max-content}.toolbar .search{flex:1 1 150px}
+#emptyFila{height:32px}
+.rail-foot{flex:none}
+@media(max-width:1150px){
+  .page{grid-template-columns:255px minmax(0,1fr)}
+  .toolbar{gap:6px}.toolbar .fbtn{width:38px;height:38px}.toolbar .savebtn{height:40px;padding:0 12px}
+  #tiles{grid-template-columns:repeat(auto-fit,minmax(136px,1fr))}
+}
+@media(max-width:760px){
+  .dock{left:5px;width:44px;padding:7px 4px}.dock .logo{width:32px;height:32px}.nv,.lens{width:34px;height:34px}
+  .page{left:55px;right:8px;top:8px;bottom:8px;display:flex;flex-direction:column;overflow:auto}
+  .page .rail{max-height:37vh;min-height:112px;border-radius:20px}.rail-head{padding:6px 10px}
+  .page .mainc{min-height:360px;flex:1}.rail-body{min-height:20px}.rail-foot{padding:4px 8px}
+  .rail-foot .hstat{display:none}.queueLink{padding:6px 12px;margin:0}
+  .page .htop{align-items:center}.htop h2{font-size:22px}.htop .btn{font-size:12px}
+  .page .tcard{min-height:200px}.tcard .tfoot{padding:8px}.tfoot #tfR{display:none}
+  .toolbar .kbd{display:none}.sheet{max-width:calc(100vw - 32px);max-height:85vh;overflow:auto}
+  .cardHead .qtyBadge{margin-left:auto}.agendaRow{grid-template-columns:1fr}.toast{min-width:min(300px,95vw)}
+  .grid2{grid-template-columns:1fr}.ph{flex-wrap:wrap}.hmain .panel{padding:14px}
+}
+.page:not(.is-active){display:none}
+#areaBubble.empty{position:static;display:grid;padding:0;inset:auto;background:var(--card-2)}
+@media(prefers-reduced-motion:reduce){.page,.page *{transition:none!important}}
+
+#pg-shrpnt.recolhido{grid-template-columns:minmax(0,1fr)}
+#pg-shrpnt.recolhido>.rail{display:none}
+.tfoot .chip{white-space:nowrap}.tfoot{flex-wrap:wrap}
+#tfL{margin-right:auto}
+
+
+/* Ação discreta para acrescentar linhas à grade manual do SHRPNT */
+#tbody .add-line-row td{
+  height:44px;
+  padding:6px 10px;
+  border:0;
+  background:transparent;
+  text-align:left;
+}
+#tbody .add-line-btn{
+  position:sticky;
+  left:10px;
+  display:inline-grid;
+  place-items:center;
+  width:30px;
+  height:30px;
+  padding:0;
+  border:1px solid #c8d2dc;
+  border-radius:50%;
+  background:#fff;
+  color:#526273;
+  font:500 21px/1 Arial,sans-serif;
+  cursor:pointer;
+  box-shadow:0 1px 3px rgba(24,39,56,.10);
+  transition:background .16s ease,border-color .16s ease,color .16s ease,transform .16s ease;
+}
+#tbody .add-line-btn:hover{
+  background:#edf5ff;
+  border-color:#7da9dc;
+  color:#245fa8;
+  transform:scale(1.06);
+}
+#tbody .add-line-btn:focus-visible{
+  outline:2px solid #3478c8;
+  outline-offset:2px;
+}
+#tbody .add-line-btn:disabled{
+  opacity:.45;
+  cursor:wait;
+}
+
+/* Status de atendimento parcial */
+.pill.partial{color:var(--sem-t);background:var(--sem-f);border-color:transparent}
+
+/* Campos vinculados aos cadastros JSON */
+.grid-select{width:100%;min-width:180px;border:0;background:transparent;color:inherit;font:inherit;padding:7px 24px 7px 4px;outline:none;cursor:pointer}
+.grid-select:focus{background:var(--surface-2);border-radius:7px;box-shadow:inset 0 0 0 1px var(--accent)}
+.cell-cadastro{padding:2px 6px!important}
+.readonly-value{display:block;padding:7px 4px;color:var(--ink-2);cursor:not-allowed}
+
+/* Seletor restrito aos cadastros JSON do SHRPNT */
+.cadastro-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:34px;padding:5px 9px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.cadastro-trigger:hover{background:rgba(60,120,190,.08)}
+
+
+/* VALIDOU? — opções controladas SIM/NÃO */
+.validou-trigger{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:32px;padding:5px 9px;border:0;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
+.validou-sim{background:#e4f4e9;color:#267346}
+.validou-nao{background:#fbe9e7;color:#a94442}
+.validou-opcao{display:flex;align-items:center;gap:10px}
+.validou-opcao.sim{color:#267346}
+.validou-opcao.nao{color:#a94442}
+.validou-dot{width:10px;height:10px;border-radius:50%;background:currentColor;opacity:.7}
+
+/* Ajustes compactos dos seletores e resumo da grade */
+.grid-select{width:auto;min-width:0;max-width:100%}
+.validou-trigger{width:auto;min-width:68px;justify-content:center;gap:7px;white-space:nowrap;padding:5px 10px}
+.cell-cadastro{width:1%;white-space:nowrap}
+.cn-summary-head,.cn-summary-cell{text-align:center;min-width:112px}
+.cn-summary-cell .dots{display:inline-flex;justify-content:center;gap:4px}
+.cn-summary-cell .dots i{width:8px;height:8px;border-radius:50%;background:var(--enc)}
+.cn-summary-cell .dots i.bad{background:var(--sem)}
+.cn-summary-cell .dots i.nd{background:#CBD5E1}
+
+
+/* VALIDOU? — badge compacto e menu sem título */
+td.cell-validou{width:1%;min-width:76px;max-width:86px;padding-left:8px;padding-right:8px;text-align:center;white-space:nowrap}
+.validou-trigger{display:inline-flex;align-items:center;justify-content:center;width:58px;min-width:58px;height:25px;min-height:25px;padding:0 12px;border:0;border-radius:999px;font-size:12px;line-height:1;font-weight:650;letter-spacing:.1px;cursor:pointer;box-shadow:none}
+.validou-sim{background:#e5f3e8;color:#267346}
+.validou-nao{background:#f9e7e6;color:#ad4b49}
+#popStatus .validou-opcao{display:flex;align-items:center;justify-content:center;width:100%;min-height:30px;margin:3px 0;padding:5px 14px;border:0;border-radius:999px;font-size:12px;line-height:1;font-weight:650;cursor:pointer}
+#popStatus .validou-opcao.sim{background:#e5f3e8;color:#267346}
+#popStatus .validou-opcao.nao{background:#f9e7e6;color:#ad4b49}
+#popStatus .validou-opcao:hover{filter:brightness(.97)}
+
+
+/* Cabeçalhos sempre em caixa alta, inclusive no modo resumo */
+#thead .header-titles th,
+#thead .header-titles th span{ text-transform:uppercase; }
+
+/* EMPREITEIRA e REGIONAL/PARCEIRA — badge azul discreto */
+td.cell-cadastro{width:1%;min-width:0;max-width:none;padding:4px 8px!important;white-space:nowrap}
+.cadastro-trigger{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:auto;min-width:0;max-width:none;min-height:26px;height:26px;
+  padding:0 12px;border:0;border-radius:999px;
+  background:#F0F5FA;color:#42566B;font-size:12px;line-height:1.1;
+  font-weight:500;white-space:nowrap;text-align:center;cursor:pointer;
+  box-shadow:none;
+}
+.cadastro-trigger:hover{background:#E8F0F8}
+.cadastro-trigger:focus-visible{outline:2px solid #B9CDE0;outline-offset:1px}
+
+
+/* Resumo SHRPNT: largura pelo conteúdo e alinhamento uniforme à esquerda */
+#tbl.summary-mode{
+  width:max-content;
+  min-width:0;
+  table-layout:auto;
+}
+#tbl.summary-mode th,
+#tbl.summary-mode td{
+  width:auto;
+  min-width:0;
+  max-width:none;
+  padding:8px 10px;
+  text-align:left!important;
+  white-space:nowrap;
+}
+#tbl.summary-mode .th-inner{
+  justify-content:flex-start;
+}
+#tbl.summary-mode .cn-summary-head,
+#tbl.summary-mode .cn-summary-cell{
+  min-width:0;
+  text-align:left!important;
+}
+#tbl.summary-mode .cn-summary-cell .dots{
+  justify-content:flex-start;
+}
+
+/* Exclusão individual discreta por linha no SHRPNT */
+#tbl th.row-action-head,#tbl td.row-action-cell{width:30px;min-width:30px;max-width:30px;padding:3px 4px!important;text-align:center}
+#tbl .row-delete-btn{display:inline-flex;align-items:center;justify-content:center;width:18px;height:22px;padding:0;border:0;border-radius:0;background:transparent;color:#D98787;font:500 18px/1 system-ui;cursor:pointer;transition:color .16s,transform .16s}
+#tbl .row-delete-btn:hover{background:transparent;color:#C75F68;transform:scale(1.08)}
+#tbl .row-delete-btn:focus-visible{outline:2px solid #D98A90;outline-offset:2px}
+#tbl .row-delete-btn:disabled{opacity:.45;cursor:wait}
+
+
+
+
+
+/* Rodapé SHRPNT: controles circulares, alinhados à esquerda e presos à borda visível */
+#tbody .add-line-row td{
+  text-align:left!important;
+  padding-left:10px!important;
+  padding-right:10px!important;
+}
+#tbody .add-line-actions{
+  position:sticky;
+  left:10px;
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:6px;
+  width:max-content;
+  min-height:28px;
+  margin-right:auto;
+}
+#tbody .add-line-btn,
+#tbody .clear-visible-btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 22px;
+  width:22px;
+  min-width:22px;
+  height:22px;
+  min-height:22px;
+  padding:0;
+  border:1px solid #c8d2dc;
+  border-radius:50%;
+  background:#fff;
+  color:#526273;
+  box-shadow:0 1px 3px rgba(24,39,56,.10);
+  cursor:pointer;
+  opacity:.86;
+  transition:background .16s ease,border-color .16s ease,color .16s ease,transform .16s ease,opacity .16s ease;
+}
+#tbody .add-line-btn{font:500 16px/1 Arial,sans-serif}
+#tbody .clear-visible-btn img{
+  display:block;
+  width:13px;
+  height:13px;
+  object-fit:contain;
+}
+#tbody .add-line-btn:hover,
+#tbody .clear-visible-btn:hover{
+  background:#edf5ff;
+  border-color:#9db8d8;
+  color:#245fa8;
+  opacity:1;
+  transform:scale(1.06);
+}
+#tbody .add-line-btn:focus-visible,
+#tbody .clear-visible-btn:focus-visible{
+  outline:2px solid #3478c8;
+  outline-offset:2px;
+}
+#tbody .add-line-btn:disabled,
+#tbody .clear-visible-btn:disabled{opacity:.4;cursor:wait}
+#tbody .clear-visible-btn[style*="display: none"]{display:none!important}
+
+/* Filtros do histórico: X dentro do campo, encostado à direita */
+#pg-hist .search-clear-wrap{
+  position:relative;
+  display:block;
+  width:100%;
+  min-width:0;
+}
+#pg-hist .search-clear-wrap>.search{
+  display:flex;
+  flex:1 1 auto;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  height:42px;
+  box-sizing:border-box;
+  padding:0 42px 0 14px;
+  border-radius:21px;
+  box-shadow:none;
+  background:var(--card-2);
+}
+#pg-hist .search-clear-wrap>.search input{
+  flex:1 1 auto;
+  width:100%;
+  min-width:0;
+  padding:0;
+}
+#pg-hist .search-clear-wrap>.search-clear{
+  position:absolute;
+  z-index:5;
+  top:50%;
+  right:10px;
+  transform:translateY(-50%);
+  display:none;
+  align-items:center;
+  justify-content:center;
+  width:22px;
+  height:22px;
+  min-width:22px;
+  padding:0;
+  border:0;
+  border-radius:50%;
+  background:transparent;
+  color:var(--ink-3);
+  font:400 18px/1 system-ui,sans-serif;
+  cursor:pointer;
+  box-shadow:none;
+}
+#pg-hist .search-clear-wrap>.search-clear:hover{
+  background:rgba(80,100,120,.09);
+  color:var(--ink);
+}
+
+/* Histórico: espaço de rolagem adicional abaixo do filtro Material */
+#pg-hist .rail-body{
+  display:flex;
+  flex-direction:column;
+}
+#pg-hist .rail-body>.stg{
+  flex-shrink:0;
+}
+#pg-hist .rail-body::after{
+  content:"";
+  display:block;
+  flex:0 0 50%;
+  min-height:180px;
+  pointer-events:none;
+}
+
+/* Menu de filtros por valores, com seleção múltipla */
+.columnFilterMenu{position:fixed;z-index:160;width:270px;max-height:min(440px,80vh);overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:13px;box-shadow:var(--sh-l);padding:10px;display:none;color:var(--ink)}
+.columnFilterMenu.open{display:block}.column-filter-head,.column-filter-foot,.column-filter-actions{display:flex;align-items:center;justify-content:space-between;gap:7px}.column-filter-head{font-size:13px;margin-bottom:8px}.column-filter-close{border:0;background:var(--card-2);border-radius:7px;width:25px;height:25px;font-size:18px;cursor:pointer}.column-filter-search{width:100%;height:34px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--card-2);color:var(--ink);font:inherit;font-size:12px}.column-filter-actions{padding:7px 0}.column-filter-actions button,.column-filter-clear{border:0;background:none;color:var(--sky-t);font-size:11px;cursor:pointer;padding:4px}.column-filter-options{max-height:220px;overflow:auto;border-top:1px solid var(--line-2);border-bottom:1px solid var(--line-2);padding:5px 0}.column-filter-select-all{display:flex;align-items:center;gap:8px;padding:7px 4px;font-size:12px;font-weight:600;cursor:pointer;border-bottom:1px solid var(--line-2)}.column-filter-select-all input{accent-color:var(--sky);margin:0}.column-filter-select-all span{overflow-wrap:anywhere}.column-filter-options label{display:flex;align-items:center;gap:8px;padding:5px 4px;font-size:12px;cursor:pointer;border-radius:6px}.column-filter-options label:hover{background:var(--card-2)}.column-filter-options input{accent-color:var(--sky);margin:0}.column-filter-options span{overflow-wrap:anywhere}.column-filter-foot{padding-top:8px}.column-filter-done{border:0;background:var(--sky);color:white;border-radius:7px;padding:6px 12px;font-size:11px;cursor:pointer}.th-inner .color-filter-trigger{flex:0 0 19px;width:19px;height:19px;padding:3px;background:transparent;border-radius:4px;color:var(--ink-3)}.th-inner .color-filter-trigger.active{background:var(--sky-f);color:var(--sky-t)}
+
+#popStatus .l-partial{--f:var(--sem-f);--t:var(--sem-t);--c:var(--sem)}
+
+/* Atalhos SAP no padrão visual do dock lateral */
+#operation:has(.sap-launchers){width:min(470px,calc(100vw - 24px))}
+.sap-launchers{display:flex;align-items:flex-start;justify-content:center;gap:28px;padding:4px 0 8px}
+.sap-launcher{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;min-width:94px;padding:4px 8px;border:0;background:transparent;color:var(--spruce);cursor:pointer}
+.sap-launcher-icon{width:62px;height:62px;border-radius:21px;background:#fff;display:grid;place-items:center;box-shadow:0 8px 18px -10px rgba(20,34,29,.45),inset 0 0 0 1px rgba(29,44,39,.06);transition:transform .25s var(--spring),box-shadow .25s,background .2s}
+.sap-launcher-icon .ic{width:25px;height:25px;stroke-width:1.9}
+.sap-launcher-label{font-family:'Bricolage Grotesque',ui-sans-serif,system-ui,sans-serif;font-size:11px;font-weight:800;letter-spacing:.01em;font-stretch:80%;text-transform:uppercase;color:var(--ink-2)}
+.sap-launcher:hover .sap-launcher-icon{transform:translateY(-3px) scale(1.04);box-shadow:0 12px 22px -10px rgba(20,34,29,.35)}
+.sap-launcher:active .sap-launcher-icon{transform:scale(.95)}
+.sap-launcher.is-current .sap-launcher-icon{background:var(--sky-f);color:var(--sky-t);box-shadow:inset 0 0 0 1.5px var(--sky)}
+
+/* Ações de saldo reutilizam o mesmo padrão visual dos atalhos SAP. */
+#operation:has(.saldo-launchers){width:min(470px,calc(100vw - 24px))}
+.saldo-launchers{gap:34px}
+.sap-launcher:focus-visible .sap-launcher-icon{outline:2.5px solid var(--sky);outline-offset:3px}
+
+/* Teste técnico: validação da publicação automática do manifesto. */
+
+
+/* Tooltip de saldo livre por material — aparece ao passar o mouse. */
+#saldoMaterialTooltip.saldo-material-tooltip{
+  position:fixed;
+  z-index:1200;
+  width:196px;
+  padding:10px 12px;
+  border:1px solid rgba(177,190,202,.72);
+  border-radius:11px;
+  background:rgba(255,255,255,.98);
+  color:var(--ink, #273746);
+  box-shadow:0 9px 26px rgba(26,42,58,.16);
+  pointer-events:none;
+  font-size:11px;
+  line-height:1.35;
+  backdrop-filter:blur(8px);
+}
+#saldoMaterialTooltip[hidden]{display:none!important}
+#saldoMaterialTooltip .smt-title{
+  margin:0 0 7px;
+  color:var(--ink-3,#748291);
+  font-size:9px;
+  font-weight:800;
+  letter-spacing:.09em;
+}
+#saldoMaterialTooltip .smt-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:4px 0;
+  border-top:1px solid rgba(220,227,233,.75);
+}
+#saldoMaterialTooltip .smt-row span{color:var(--ink-2,#627181);font-weight:600}
+#saldoMaterialTooltip .smt-row strong{color:var(--ink,#273746);font-weight:750;font-variant-numeric:tabular-nums}
+#saldoMaterialTooltip .smt-loading,#saldoMaterialTooltip .smt-error{
+  color:var(--ink-3,#748291);
+  font-size:10px;
+  padding:3px 0;
+}
+#saldoMaterialTooltip .smt-error{color:#a85b54}
+#tbody td.material-saldo-hover{cursor:help}
+/* Diálogo próprio do aplicativo: confirmações confiáveis sob automação Playwright. */
+
+#confirmActionDialog{margin:auto;width:min(430px,calc(100vw - 28px));max-width:calc(100vw - 28px);border:0;border-radius:22px;padding:0;color:var(--ink);background:var(--card);box-shadow:var(--sh-l)}
+#confirmActionDialog::backdrop{background:rgba(24,35,31,.34);backdrop-filter:blur(3px)}
+.confirm-action-card{padding:24px}
+.confirm-action-eyebrow{display:block;color:var(--sky-t);font-size:10px;font-weight:850;letter-spacing:.12em;margin-bottom:9px}
+.confirm-action-card h3{margin:0 0 10px;font-size:19px}
+.confirm-action-card p{margin:0;color:var(--ink-2);font-size:13px;line-height:1.55;white-space:pre-wrap}
+.confirm-action-buttons{display:flex;justify-content:flex-end;gap:9px;margin-top:22px}
+.confirm-action-buttons button{min-width:104px}
+
+/* Controles do módulo AJUSTES RESERVA */
+#moduleRail .ajuste-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px;margin-top:24px;align-items:end}
+#moduleRail .ajuste-field{display:flex;flex-direction:column;gap:7px;min-width:0;font-size:10px;font-weight:800;letter-spacing:.06em;color:var(--muted)}
+#moduleRail .ajuste-field select{width:100%;min-width:0;padding:11px 26px 11px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-family:inherit;font-size:12px;font-weight:600;outline:none}
+#moduleRail .ajuste-field select:focus{border-color:var(--enc)}
+#moduleRail .ajuste-field-wide{grid-column:1 / -1}
+#moduleRail .ajuste-field input[type="date"]{width:100%;min-width:0;min-height:40px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-family:inherit;font-size:12px;font-weight:600;outline:none}
+#moduleRail .ajuste-field input[type="date"]:focus{border-color:var(--enc)}
+#moduleRail .ajuste-field input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.72}
+#moduleRail .ajuste-switch{grid-column:1 / -1;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;font-size:11px;font-weight:800;color:var(--ink);cursor:pointer}
+#moduleRail .ajuste-switch input{position:absolute;opacity:0;pointer-events:none}
+#moduleRail .ajuste-switch i{width:38px;height:22px;border-radius:20px;background:#b8c0c7;position:relative;transition:.2s}
+#moduleRail .ajuste-switch i:after{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;border-radius:50%;background:white;transition:.2s}
+#moduleRail .ajuste-switch input:checked+i{background:var(--enc)}
+#moduleRail .ajuste-switch input:checked+i:after{transform:translateX(16px)}
+
+/* Calendário compacto de DATA NECESSIDADE em AJUSTES RESERVA */
+
+#moduleRail .ajuste-date-field{position:relative;grid-column:1 / 2;display:flex;flex-direction:column;gap:7px;min-width:0;font-size:10px;font-weight:800;letter-spacing:.06em;color:var(--muted)}
+#moduleRail .ajuste-date-label{display:block}
+#moduleRail .ajuste-date-trigger{width:100%;min-width:0;min-height:40px;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-family:inherit;font-size:11px;font-weight:600;text-align:left;cursor:pointer}
+#moduleRail .ajuste-date-trigger svg{width:15px;height:15px;flex:0 0 15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;opacity:.7}
+#moduleRail .ajuste-date-trigger:focus-visible{outline:2px solid var(--enc);outline-offset:2px}
+#moduleRail .ajuste-calendar-host{position:absolute;top:calc(100% + 5px);left:0;width:100%;z-index:70}
+#moduleRail .ajuste-calendar-popup{width:100%;padding:8px 6px 9px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 10px 28px rgba(24,39,56,.16);letter-spacing:0}
+#moduleRail .ajuste-calendar-selects{display:grid;grid-template-columns:.85fr 1.15fr;gap:5px;margin-bottom:8px}
+#moduleRail .ajuste-calendar-selects label{display:flex;flex-direction:column;gap:4px;font-size:8px;font-weight:850;letter-spacing:.06em;color:var(--muted)}
+#moduleRail .ajuste-calendar-selects select{width:100%;min-width:0;height:29px;padding:4px 5px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);font-size:10px;font-weight:650;line-height:1.2}
+#moduleRail .ajuste-calendar-week,#moduleRail .ajuste-calendar-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+#moduleRail .ajuste-calendar-week{margin-bottom:4px}
+#moduleRail .ajuste-calendar-week span{font-size:7px;font-weight:850;color:var(--muted);text-align:center}
+#moduleRail .ajuste-calendar-empty{min-height:22px}
+#moduleRail .ajuste-calendar-day{display:flex;align-items:center;justify-content:center;min-width:0;min-height:22px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--ink);font-size:9px;font-weight:600;line-height:1.2;cursor:pointer}
+#moduleRail .ajuste-calendar-day:hover{background:var(--enc-f);color:var(--enc)}
+#moduleRail .ajuste-calendar-day.is-today{border:1px solid var(--enc);font-weight:850}
+
+#waitCancel{display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;color:#c43d3d;padding:2px;cursor:pointer;flex-shrink:0;transition:transform .15s}#waitCancel[hidden]{display:none!important}#waitCancel:hover:not(:disabled){transform:scale(1.12)}#waitCancel:disabled{opacity:.45;cursor:wait}#waitCancel:focus-visible{outline:2px solid currentColor;border-radius:50%}
