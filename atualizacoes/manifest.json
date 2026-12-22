@@ -1,6 +1,6 @@
 {
-  "version": "1.0.8",
-  "published_at": "2026-12-22T17:35:59+00:00",
+  "version": "1.0.9",
+  "published_at": "2026-12-22T17:39:01+00:00",
   "notes": [
     "Atualização automática de arquivos do aplicativo"
   ],
@@ -84,10 +84,238 @@
       "size": 234
     },
     {
+      "path": "provisorio/instalar_dependencias.bat",
+      "source": "provisorio/instalar_dependencias.bat",
+      "sha256": "76187389c0e0a7069c8d57549e1559369e3c4e0ac8eb8a34e0993d923b8c2c84",
+      "size": 12238
+    },
+    {
       "path": "provisorio/m",
       "source": "provisorio/m",
       "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
       "size": 1
+    },
+    {
+      "path": "provisorio/modulos/__init__.py",
+      "source": "provisorio/modulos/__init__.py",
+      "sha256": "50a7bcac1ac2bd022a30152ac73cd651fe134239b2a803aa6647015e9eb4388d",
+      "size": 30
+    },
+    {
+      "path": "provisorio/modulos/agenda.py",
+      "source": "provisorio/modulos/agenda.py",
+      "sha256": "3e0d93e342553ee137a95099453be7365596651e59ae568ab88182d9473caa8b",
+      "size": 2941
+    },
+    {
+      "path": "provisorio/modulos/ciclo_painel.py",
+      "source": "provisorio/modulos/ciclo_painel.py",
+      "sha256": "87bcb518c3f97577748f78b82b5f41993ff3a3be69f9fece5fc35ab057073b18",
+      "size": 3632
+    },
+    {
+      "path": "provisorio/modulos/cn52n_playwright.py",
+      "source": "provisorio/modulos/cn52n_playwright.py",
+      "sha256": "20f7fe9dfd96b2a097ac16141ef1e5753a15c16fef2b0cd2895891ae0c9ff76f",
+      "size": 24522
+    },
+    {
+      "path": "provisorio/modulos/estado.py",
+      "source": "provisorio/modulos/estado.py",
+      "sha256": "e865956732bf06f01ae109dd431a82f4dcffca5b3a4ce46fa383b24c403e7335",
+      "size": 1634
+    },
+    {
+      "path": "provisorio/modulos/gerenciador_processos.py",
+      "source": "provisorio/modulos/gerenciador_processos.py",
+      "sha256": "85e5d7e3beddc1ec53287b3c19278f3dd9831358c0355f888a0e38271441408b",
+      "size": 4235
+    },
+    {
+      "path": "provisorio/modulos/mb52_playwright.py",
+      "source": "provisorio/modulos/mb52_playwright.py",
+      "sha256": "5c3b83ae399f7ee25fdbeb61c1d19367ae3eec63a2b2683cc68f5fb9296f1f9c",
+      "size": 42279
+    },
+    {
+      "path": "provisorio/modulos/mod_atendimento.py",
+      "source": "provisorio/modulos/mod_atendimento.py",
+      "sha256": "b03c19fc9142cd30bfebb7cb22b1cfbf559ddeae9db87e0ef8cb4b75dcc35594",
+      "size": 17962
+    },
+    {
+      "path": "provisorio/modulos/mod_atualizacao.py",
+      "source": "provisorio/modulos/mod_atualizacao.py",
+      "sha256": "88d15fb09875fd71e3df3290c28c2f146a55944ad33c42ddd54e8a7312921113",
+      "size": 8254
+    },
+    {
+      "path": "provisorio/modulos/mod_base.py",
+      "source": "provisorio/modulos/mod_base.py",
+      "sha256": "ec8ad4e7a9149b76705ae08de2e6a8cd5282b7549f103954d8d9962994e5593d",
+      "size": 1007
+    },
+    {
+      "path": "provisorio/modulos/mod_cn52n.py",
+      "source": "provisorio/modulos/mod_cn52n.py",
+      "sha256": "b1e5d8773ceb6fdb38e3700db844c219de5165635b32701c07010c299fe13ab6",
+      "size": 21459
+    },
+    {
+      "path": "provisorio/modulos/mod_mb52.py",
+      "source": "provisorio/modulos/mod_mb52.py",
+      "sha256": "83da24ba05ab5f43edeee2b1fe63ee0cd0e36aba83823fa93d3806b697196ef9",
+      "size": 4897
+    },
+    {
+      "path": "provisorio/modulos/mod_saldo.py",
+      "source": "provisorio/modulos/mod_saldo.py",
+      "sha256": "68fad6bea019876eb407fdab1ad41accc88761d74e112ffb48aea9a53e090db0",
+      "size": 18767
+    },
+    {
+      "path": "provisorio/modulos/mod_shrpnt.py",
+      "source": "provisorio/modulos/mod_shrpnt.py",
+      "sha256": "3d57d620906751a96e31d442f4a6b5f7f7dff62dd4be332b1ec65ad1a6fa48d6",
+      "size": 41153
+    },
+    {
+      "path": "provisorio/modulos/mod_zmm.py",
+      "source": "provisorio/modulos/mod_zmm.py",
+      "sha256": "f39db6a003bd2f3dfa05ffeabf9eba0b3283a42ffb4521f688181b34c970eda2",
+      "size": 234
+    },
+    {
+      "path": "provisorio/modulos/playwright_compat.py",
+      "source": "provisorio/modulos/playwright_compat.py",
+      "sha256": "c83f1c7ab5ce95306c2e84709dc0704a800d840c402e90d65f86e8b3f6111417",
+      "size": 21053
+    },
+    {
+      "path": "provisorio/modulos/playwright_edge.py",
+      "source": "provisorio/modulos/playwright_edge.py",
+      "sha256": "6caf91b6ea8e289927ad310b2eedda8bcca33e14ce27f032fefcc83fc8ff57a7",
+      "size": 16154
+    },
+    {
+      "path": "provisorio/py/atualizador.py",
+      "source": "provisorio/py/atualizador.py",
+      "sha256": "c125a5af40489aaedf0d6e9388381c1ac9291aa4717637e8bce0df6a83564d3f",
+      "size": 11534
+    },
+    {
+      "path": "provisorio/py/cn52n.py",
+      "source": "provisorio/py/cn52n.py",
+      "sha256": "ae5d5a29e316026cdc2f4b331037ca4bfce52fec19eafbdb1644e9de0ba58537",
+      "size": 539
+    },
+    {
+      "path": "provisorio/py/mb52.py",
+      "source": "provisorio/py/mb52.py",
+      "sha256": "8803a000555e49186425dc0d0f9d4d574021ff113249bab0cc93d81f844adf58",
+      "size": 500
+    },
+    {
+      "path": "provisorio/py/mro.py",
+      "source": "provisorio/py/mro.py",
+      "sha256": "e854d66cd8fa152c37e868117c06d31836d437df721ecd611a28f25f8e1cd076",
+      "size": 13952
+    },
+    {
+      "path": "provisorio/py/publicar_atualizacao.py",
+      "source": "provisorio/py/publicar_atualizacao.py",
+      "sha256": "763af13e556365cbcace5b1bbd3a68865e89da4c29d47fe00133af08bf9e33f1",
+      "size": 3526
+    },
+    {
+      "path": "provisorio/py/servidor.py",
+      "source": "provisorio/py/servidor.py",
+      "sha256": "3cd854c50c567bad8fb02c7611589bfdf7721eced144ff6a9c092c21c53fd8ab",
+      "size": 41469
+    },
+    {
+      "path": "provisorio/py/shrpnt.py",
+      "source": "provisorio/py/shrpnt.py",
+      "sha256": "9ad40e10572fe24727b8965c2cd9f57d5ce487f99d748f83f07fb84eb1c3f802",
+      "size": 8957
+    },
+    {
+      "path": "provisorio/py/zps0001.py",
+      "source": "provisorio/py/zps0001.py",
+      "sha256": "8389ac1bd21c8e6b993210beca9ca58a4553292405a3d9ba5eb5ba6053006e2f",
+      "size": 36706
+    },
+    {
+      "path": "provisorio/solicitar.vbs",
+      "source": "provisorio/solicitar.vbs",
+      "sha256": "4af74857f8c647b83df2b13ce59571cab14630154d0be25083ff873b1f9b3d6c",
+      "size": 3314
+    },
+    {
+      "path": "provisorio/static/atualizacao.js",
+      "source": "provisorio/static/atualizacao.js",
+      "sha256": "8d3bbddd7a1fce2dcff6085a39c0459551654a8179afb370c5d951c6842032d1",
+      "size": 5245
+    },
+    {
+      "path": "provisorio/static/fila.js",
+      "source": "provisorio/static/fila.js",
+      "sha256": "a78d403f1412a7da7cd8b2c3e3cc8bbcafc134b4ad967ece2d314d610121f379",
+      "size": 18044
+    },
+    {
+      "path": "provisorio/static/grade.js",
+      "source": "provisorio/static/grade.js",
+      "sha256": "96f8741b428350b10bdd7e832f8f0391000871e150e897c27c1ea2b4708163bd",
+      "size": 47516
+    },
+    {
+      "path": "provisorio/static/historico.js",
+      "source": "provisorio/static/historico.js",
+      "sha256": "d1a78777e9a7a18912ba1112f49569ff21c3b575dad3425bf4616dc068c8e10c",
+      "size": 20830
+    },
+    {
+      "path": "provisorio/static/layout.js",
+      "source": "provisorio/static/layout.js",
+      "sha256": "84bf81a8605758816b6810e5e70f70d6e37515bf5f186c85a12dcd9e3b129704",
+      "size": 15644
+    },
+    {
+      "path": "provisorio/static/operacao.css",
+      "source": "provisorio/static/operacao.css",
+      "sha256": "d807f16e596e5d9d1282af87bbff96c369cd7871403ab7b158d126fc8b25f50a",
+      "size": 26072
+    },
+    {
+      "path": "provisorio/static/operacao.js",
+      "source": "provisorio/static/operacao.js",
+      "sha256": "1896433f8e5a070aa76c2c3dbc44182cd35f61b9bc005f51ae79bcfb221a0ca1",
+      "size": 40692
+    },
+    {
+      "path": "provisorio/templates/index.html",
+      "source": "provisorio/templates/index.html",
+      "sha256": "bef6736d1f18ed8cf378b81e4d4de68ed9fc8d9e44d770b43e1bfcf8360f4d12",
+      "size": 170571
+    },
+    {
+      "path": "provisorio/templates/solicitar.ico",
+      "source": "provisorio/templates/solicitar.ico",
+      "sha256": "27936e916017be51f8025ec9ed5c8d05595f91def234c1bb3b8a37acb28e1e55",
+      "size": 41086
+    },
+    {
+      "path": "provisorio/templates/solicitar.png",
+      "source": "provisorio/templates/solicitar.png",
+      "sha256": "cd39d170908f7ed3e1937e262ff3ec587538ba3fd0124ce5c602d155e44b79a8",
+      "size": 11107
+    },
+    {
+      "path": "provisorio/txt/pep.txt",
+      "source": "provisorio/txt/pep.txt",
+      "sha256": "99dec819458277c03dce627423851cd7227ae7583179266f56589920476c987c",
+      "size": 23
     },
     {
       "path": "py/atualizador.py",
