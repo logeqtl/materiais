@@ -1,5 +1,11 @@
 # -*- coding: utf-8 -*-
+from modulos.gerenciador_processos import verificar as _verificar_cancelamento
 from flask import Blueprint, jsonify, request
+from collections import defaultdict
+import re
+import math
+from time import perf_counter
+from flask import current_app
 from .estado import ESTADO, texto_seguro, localizar_coluna
 
 bp_saldo = Blueprint('bp_saldo', __name__)
@@ -23,6 +29,37 @@ def converter_float(valor):
         return 0.0
 
 
+def _quantidade_valida(valor):
+    if valor is None or not str(valor).strip():
+        return True
+    try:
+        texto = str(valor).strip().replace("\xa0", "")
+        if "," in texto and "." in texto:
+            texto = texto.replace(".", "").replace(",", ".") if texto.rfind(",") > texto.rfind(".") else texto.replace(",", "")
+        elif "," in texto:
+            texto = texto.replace(",", ".")
+        return math.isfinite(float(texto))
+    except (ValueError, TypeError):
+        return False
+
+
+def _validar_estoque(mb52):
+    from .estado import normalizar_texto
+    cab = mb52.get("cabecalhos", [])[1:]
+    aliases = {0: ("MATERIAL",), 3: ("DEPOSITO", "DEPOSITO DE ARMAZENAMENTO", "STORAGE LOCATION"),
+               6: ("UTILIZACAO LIVRE", "LIVRE UTILIZACAO", "ESTOQUE LIVRE", "LIVRE", "UNRESTRICTED", "UNRESTRICTED USE"),
+               8: ("ELEMENTO PEP", "PEP", "WBS ELEMENT")}
+    for i, nomes in aliases.items():
+        _verificar_cancelamento()
+        if i >= len(cab) or normalizar_texto(cab[i]) not in nomes:
+            return f"LAYOUT MB52 INCOMPATIVEL: COLUNA {i+1}: {cab[i] if i < len(cab) else '(ausente)'}."
+    for r in mb52.get("raw_rows", []):
+        _verificar_cancelamento()
+        if len(r) <= 8 or (r[0] and not _quantidade_valida(r[6])):
+            return "MB52 CONTEM REGISTRO INCOMPLETO OU QUANTIDADE INVALIDA."
+    return None
+
+
 def formatar_numero_exibicao(num):
     if num is None or num == "":
         return ""
@@ -35,6 +72,7 @@ def formatar_numero_exibicao(num):
 
 def _localizar_coluna_alias(cabecalhos, aliases, fallback=None):
     for nome in aliases:
+        _verificar_cancelamento()
         indice = localizar_coluna(cabecalhos, nome)
         if indice >= 0:
             return indice
@@ -49,6 +87,25 @@ def _texto_chave(valor):
     if isinstance(valor, float) and valor.is_integer():
         return str(int(valor)).upper()
     return texto_seguro(valor).upper()
+
+
+def _material(valor):
+    chave = _texto_chave(valor)
+    if re.fullmatch(r"[0-9]+\.0+", chave):
+        chave = chave.split(".")[0]
+    return (chave.lstrip("0") or "0") if chave.isdigit() else chave
+
+
+def _prefixos_saldo(chaves):
+    indice = defaultdict(list)
+    for chave in chaves:
+        _verificar_cancelamento()
+        indice[chave].append(chave)
+        for i, c in enumerate(chave):
+            _verificar_cancelamento()
+            if c in "._-" and i:
+                indice[chave[:i]].append(chave)
+    return indice
 
 
 def _casa_chave(completa, busca):
@@ -105,6 +162,10 @@ def analise_saldo_livre():
     if not mb52["raw_rows"]:
         return jsonify({"erro": "EXECUTE A EXTRAÇÃO SAP MB52 ANTES DE ANALISAR O SALDO."}), 400
 
+    inicio = perf_counter()
+    erro = _validar_estoque(mb52)
+    if erro:
+        return jsonify({"erro": erro}), 400
     cabecalhos = shrpnt["cabecalhos"]
     linhas = shrpnt["linhas"]
 
@@ -122,8 +183,15 @@ def analise_saldo_livre():
     if min(idx_pep, idx_material, idx_demanda, idx_status, idx_atendida) < 0:
         return jsonify({"erro": "COLUNAS OBRIGATÓRIAS NÃO ENCONTRADAS EM VALIDAR."}), 400
 
+    if area not in ("SUBESTAÇÃO", "LD", "AUT. AT", "MANUTENÇÃO AT", "AUT. REGIONAIS"):
+        return jsonify({"erro": f"ÁREA NÃO IDENTIFICADA: {area}"}), 400
+    if any(len(row) <= max(idx_pep, idx_material, idx_demanda) for row in linhas):
+        return jsonify({"erro": "LINHAS DE DEMANDA INCOMPLETAS."}), 400
+    if any(not _quantidade_valida(row[idx_demanda]) for row in linhas):
+        return jsonify({"erro": "QUANTIDADE SOLICITADA INVALIDA."}), 400
     parciais = [False] * len(linhas)
     for row in linhas:
+        _verificar_cancelamento()
         if len(row) <= max(idx_status, idx_atendida):
             row.extend([""] * (max(idx_status, idx_atendida) + 1 - len(row)))
         if "CANCELAD" not in texto_seguro(row[idx_status]).upper():
@@ -133,7 +201,8 @@ def analise_saldo_livre():
     def analisar_deposito(deposito_alvo, criterio):
         dict_saldo = {}
         for r in mb52["raw_rows"]:
-            mat = texto_seguro(r[0]).upper() if len(r) > 0 else ""
+            _verificar_cancelamento()
+            mat = _material(r[0]) if len(r) > 0 else ""
             deposito = texto_seguro(r[3]).upper() if len(r) > 3 else ""
             pep_mb52 = texto_seguro(r[8]) if len(r) > 8 else ""
             if mat != "" and deposito == deposito_alvo and pep_mb52 == "":
@@ -141,10 +210,11 @@ def analise_saldo_livre():
                 dict_saldo[mat] = dict_saldo.get(mat, 0.0) + qtd_livre
 
         for i, row in enumerate(linhas):
+            _verificar_cancelamento()
             if "CANCELAD" in texto_seguro(row[idx_status]).upper():
                 continue
             referencia = texto_seguro(row[idx_pep]).upper()
-            material = texto_seguro(row[idx_material]).upper()
+            material = _material(row[idx_material])
             demanda = converter_float(row[idx_demanda])
             atendida = 0.0
 
@@ -185,6 +255,7 @@ def analise_saldo_livre():
     if chaves_ord is not None: shrpnt["chaves"] = chaves_ord
     ESTADO["shrpnt"]["saldo_analisado"] = True
     resumo = _resumo_saldo(cabecalhos, linhas, parciais, (idx_status, idx_atendida), list(range(len(linhas))))
+    current_app.logger.warning("PERF saldo: %.3fs, %d linhas", perf_counter()-inicio, len(linhas))
     return jsonify({
         "cabecalhos": cabecalhos,
         "linhas": linhas,
@@ -235,6 +306,7 @@ def analise_saldo_pep():
         processadas = []
         vistas = set()
         for valor in linhas_visiveis:
+            _verificar_cancelamento()
             try:
                 indice = int(valor)
             except (TypeError, ValueError):
@@ -245,15 +317,23 @@ def analise_saldo_pep():
     else:
         return jsonify({"erro": "LISTA DE LINHAS VISÍVEIS INVÁLIDA."}), 400
 
+    inicio = perf_counter()
+    erro = _validar_estoque(mb52)
+    if erro:
+        return jsonify({"erro": erro}), 400
+    if any(len(linhas[i]) <= idx_demanda or not _quantidade_valida(linhas[i][idx_demanda]) for i in processadas):
+        return jsonify({"erro": "QUANTIDADE SOLICITADA INVALIDA."}), 400
+
     # A CHAVE DA MB52 É A MESMA CHAVE EXIBIDA NA COLUNA C: MATERIAL_PEP.
     dict_saldo = {}
     for registro in mb52["raw_rows"]:
+        _verificar_cancelamento()
         if len(registro) <= 8:
             continue
         deposito = texto_seguro(registro[3]).upper() if len(registro) > 3 else ""
         if deposito != "CD07":
             continue
-        material_mb52 = _texto_chave(registro[0])
+        material_mb52 = _material(registro[0])
         pep_mb52 = _texto_chave(registro[8])
         chave_mb52 = f"{material_mb52}_{pep_mb52}" if material_mb52 and pep_mb52 else ""
         if not chave_mb52:
@@ -266,23 +346,22 @@ def analise_saldo_pep():
     if len(parciais) < len(linhas):
         parciais.extend([False] * (len(linhas) - len(parciais)))
 
+    indice_prefixos = _prefixos_saldo(dict_saldo)
     correspondencias = 0
     for indice_linha in processadas:
+        _verificar_cancelamento()
         linha = linhas[indice_linha]
         if len(linha) <= max(idx_status, idx_atendida, idx_pep, idx_material, idx_demanda):
             linha.extend([""] * (max(idx_status, idx_atendida, idx_pep, idx_material, idx_demanda) + 1 - len(linha)))
 
-        material = _texto_chave(linha[idx_material])
+        material = _material(linha[idx_material])
         pep = _texto_chave(linha[idx_pep])
         qtd_sol = converter_float(linha[idx_demanda])
         qtd_atend = 0.0
         chave_busca = f"{material}_{pep}" if material and pep else ""
 
         if chave_busca and qtd_sol > 0:
-            chaves_compativeis = [
-                chave for chave in dict_saldo
-                if _casa_chave(chave, chave_busca)
-            ]
+            chaves_compativeis = indice_prefixos.get(chave_busca, ())
             qtd_disp = sum(dict_saldo[chave] for chave in chaves_compativeis)
 
             if qtd_disp > 0:
@@ -290,6 +369,7 @@ def analise_saldo_pep():
                 qtd_atend = min(qtd_disp, qtd_sol)
                 abater = qtd_atend
                 for chave in chaves_compativeis:
+                    _verificar_cancelamento()
                     if abater <= 0:
                         break
                     saldo_chave = dict_saldo[chave]
@@ -328,6 +408,7 @@ def analise_saldo_pep():
     )
     resumo["correspondencias"] = correspondencias
 
+    current_app.logger.warning("PERF saldo: %.3fs, %d linhas", perf_counter()-inicio, len(linhas))
     return jsonify({
         "cabecalhos": cabecalhos,
         "linhas": linhas,
@@ -350,11 +431,7 @@ def saldo_por_material():
         return jsonify({"ok": False, "erro": "INFORME O MATERIAL."}), 400
 
     def chave_material(valor):
-        texto = texto_seguro(valor).upper()
-        # Excel/SAP podem entregar o mesmo material com zeros à esquerda.
-        if texto.isdigit():
-            return texto.lstrip("0") or "0"
-        return texto
+        return _material(valor)
 
     mb52 = ESTADO.get("mb52", {})
     raw_rows = mb52.get("raw_rows", [])
@@ -370,6 +447,7 @@ def saldo_por_material():
     depositos = {"CD01": 0.0, "CD03": 0.0, "CD07": 0.0}
 
     for registro in raw_rows:
+        _verificar_cancelamento()
         if not isinstance(registro, (list, tuple)) or len(registro) <= 8:
             continue
         material_linha = chave_material(registro[0])

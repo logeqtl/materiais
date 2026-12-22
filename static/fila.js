@@ -77,9 +77,9 @@ function criarPaginador(pagina,total,tamanho,ir){
   anterior.onclick=()=>ir(pagina-1);proximo.onclick=()=>ir(pagina+1);
   nav.append(anterior,el('span','sub',(pagina+1)+' / '+max),proximo);return nav;
 }
-function encaminharCard(c,linhas){
-  if(!linhas.length||!confirmarTroca())return;
-  executar('Encaminhando para VALIDAR…',async()=>{
+async function encaminharCard(c,linhas){
+  if(!linhas.length||!await confirmarTroca())return;
+  await executar('Encaminhando para VALIDAR…',async()=>{
     await api('/fila/encaminhar',{versao:filaAtual.versao,area:c.area,chaves:linhas.map(r=>r.chave)});
     await lerEstado();mostrarPagina('shrpnt');toast('Lote aberto em VALIDAR',fmt(linhas.length)+' linhas · '+c.area);
   });
@@ -163,7 +163,7 @@ function renderDemandas(lista){
 }
 async function carregarDemandaSalva(id){
   if(bancoAbas.SHRPNT?.linhas?.length && bancoAbas.SHRPNT.alterado &&
-     !confirm('Há alterações não salvas em VALIDAR. Deseja substituir a tabela pela demanda histórica?'))return;
+     !await confirmarAcao('Há alterações não salvas em VALIDAR. Deseja substituir a tabela pela demanda histórica?', 'Substituir por demanda histórica', 'Substituir'))return;
   await executar('Carregando demanda salva…',async()=>{
     const res=await api('/historico/carregar',{demanda_id:id});
     await lerEstado();
@@ -210,14 +210,14 @@ function exportarHistorico(){
 
 $('#rangeForm').onsubmit=e=>{
   e.preventDefault();let a=diaISO($('#fromDate').value),b=diaISO($('#toDate').value);
-  if(!Number.isFinite(a)||!Number.isFinite(b)||a>b||b>TODAY){alert('Informe um intervalo válido até hoje.');return}
+  if(!Number.isFinite(a)||!Number.isFinite(b)||a>b||b>TODAY){notificarErro('Intervalo inválido','Informe um intervalo válido até hoje.');return}
   setRange(a,b,true);
 };
 $('#mesHistorico').onchange=e=>{
   if(!e.target.value)return;
   const [ano,mes]=e.target.value.split('-').map(Number);
   const inicio=dk(ano,mes-1,1);
-  if(inicio>TODAY){alert('Escolha um mês até a data atual.');return}
+  if(inicio>TODAY){notificarErro('Mês inválido','Escolha um mês até a data atual.');return}
   setRange(inicio,Math.min(TODAY,dk(ano,mes,0)),true);
 };
 

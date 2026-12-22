@@ -22,23 +22,14 @@ MANIFEST_URL = (
 )
 ARQUIVO_VERSAO = RAIZ / "atualizador" / "versao.json"
 
-# O manifesto pode incluir qualquer arquivo rastreado do aplicativo.
-# Dados locais, infraestrutura, documentação e credenciais permanecem protegidos.
-COMPONENTES_BLOQUEADOS = {
-    ".git", ".github", "atualizacoes", "bootstrap",
-    "dados", "json", "historico", "atd", "iqy", "log",
-    "backup", "backups", "atualizador", "node_modules",
-    ".venv", "venv", "__pycache__", "dist", "build",
-}
-ARQUIVOS_BLOQUEADOS = {
-    ".gitignore", "README.md", "README_PUBLICACAO.md",
+# Somente estes caminhos podem ser substituídos por uma atualização remota.
+# Pastas e arquivos locais (dados, histórico, cadastros, logs e credenciais)
+# não fazem parte da lista permitida.
+PASTAS_PERMITIDAS = {"modulos", "py", "static", "templates"}
+ARQUIVOS_RAIZ_PERMITIDOS = {"solicitar.vbs", "instalar_dependencias.bat"}
+CAMINHOS_BLOQUEADOS = {
     "py/mro.py",  # contém endereço particular do SharePoint, mantido localmente
 }
-EXTENSOES_BLOQUEADAS = {
-    ".csv", ".xlsx", ".xls", ".xlsm", ".sqlite", ".sqlite3",
-    ".db", ".log", ".pyc", ".pyo", ".token", ".key", ".pem",
-}
-NOMES_BLOQUEADOS = {".env", "credentials.json", "token.json"}
 RE_SHA256 = re.compile(r"^[a-f0-9]{64}$")
 
 
@@ -48,6 +39,13 @@ def _versao_local():
         return str(dados.get("versao", "1.0.0"))
     except Exception:
         return "1.0.0"
+
+
+def _versao_mais_antiga(remota, local):
+    try:
+        return tuple(int(x) for x in str(remota).split(".")) < tuple(int(x) for x in str(local).split("."))
+    except Exception:
+        return False
 
 
 def _baixar_manifesto():
@@ -74,24 +72,15 @@ def _caminho_seguro(relativo):
     if p.is_absolute() or any(parte in ("", ".", "..") for parte in p.parts):
         raise ValueError("Caminho fora da pasta do aplicativo.")
     normalizado = p.as_posix()
-    if normalizado in ARQUIVOS_BLOQUEADOS:
+    if normalizado in CAMINHOS_BLOQUEADOS:
         raise ValueError("O manifesto tentou substituir um arquivo local protegido.")
-    if any(parte in COMPONENTES_BLOQUEADOS for parte in p.parts):
-        raise ValueError(f"Área local ou de infraestrutura protegida: {normalizado}")
-    if any(parte.startswith(".") for parte in p.parts):
-        raise ValueError(f"Arquivos ocultos não são distribuídos: {normalizado}")
-    nome = p.name.lower()
-    if nome in NOMES_BLOQUEADOS or nome.startswith(".env."):
-        raise ValueError(f"Arquivo de credencial protegido: {normalizado}")
-    if p.suffix.lower() in EXTENSOES_BLOQUEADAS:
-        raise ValueError(f"Arquivo de dados locais protegido: {normalizado}")
-    for parte in p.parts:
-        if parte.rstrip(" .") != parte or any(c in parte for c in '<>:"|?*'):
-            raise ValueError(f"Nome de arquivo inválido no Windows: {normalizado}")
-        reservado = parte.split(".")[0].upper()
-        if reservado in {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}:
-            raise ValueError(f"Nome reservado no Windows: {normalizado}")
-    return p
+    if len(p.parts) == 1 and p.parts[0] in ARQUIVOS_RAIZ_PERMITIDOS:
+        return p
+    if len(p.parts) >= 2 and p.parts[0] in PASTAS_PERMITIDAS:
+        if p.parts[0] == "py" and p.parts[1] == "mro.py":
+            raise ValueError("O arquivo particular py/mro.py é protegido.")
+        return p
+    raise ValueError(f"Arquivo não autorizado para atualização: {normalizado}")
 
 
 def _hash_local(caminho):
@@ -147,8 +136,14 @@ def _analisar_manifesto(manifesto):
 def consultar_atualizacao():
     try:
         manifesto = _baixar_manifesto()
-        arquivos, bytes_total = _analisar_manifesto(manifesto)
         local = _versao_local()
+        remota = str(manifesto["version"])
+        if _versao_mais_antiga(remota, local):
+            raise ValueError(
+                f"O manifesto remoto está na versão {remota}, anterior à versão instalada {local}. "
+                "Atualize o repositório de publicação antes de consultar atualizações neste computador."
+            )
+        arquivos, bytes_total = _analisar_manifesto(manifesto)
         disponivel = bool(arquivos)
         return jsonify({
             "ok": True,
@@ -169,6 +164,13 @@ def consultar_atualizacao():
 def iniciar_atualizacao():
     try:
         manifesto = _baixar_manifesto()
+        local = _versao_local()
+        remota = str(manifesto["version"])
+        if _versao_mais_antiga(remota, local):
+            raise ValueError(
+                f"O manifesto remoto está na versão {remota}, anterior à versão instalada {local}. "
+                "Atualize o repositório de publicação antes de aplicar atualizações."
+            )
         arquivos, _ = _analisar_manifesto(manifesto)
         if not arquivos:
             return jsonify({"erro": "Este computador já está atualizado."}), 409
@@ -185,8 +187,17 @@ def iniciar_atualizacao():
             creationflags=flags,
             close_fds=True,
         )
-        # Dá tempo para o Flask devolver a resposta antes de encerrar o processo.
-        Timer(1.4, lambda: os._exit(0)).start()
+        # Dá tempo para o Flask devolver a resposta. Antes de encerrar o processo,
+        # fecha o contexto persistente do Playwright para liberar C:\EDGE ao reiniciar.
+        def encerrar_servidor_para_atualizacao():
+            try:
+                from modulos.playwright_edge import EDGE_PLAYWRIGHT
+                EDGE_PLAYWRIGHT.encerrar(timeout=12)
+            except Exception:
+                pass
+            os._exit(0)
+
+        Timer(1.4, encerrar_servidor_para_atualizacao).start()
         return jsonify({"ok": True, "mensagem": "Atualização iniciada. O painel será reiniciado automaticamente."})
     except Exception as erro:
         return jsonify({"erro": f"Não foi possível iniciar a atualização: {erro}"}), 500

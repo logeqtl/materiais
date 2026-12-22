@@ -12,16 +12,16 @@ from pathlib import Path
 from contextlib import redirect_stdout, redirect_stderr
 from urllib.request import urlopen
 
-from selenium import webdriver
-from selenium.webdriver.edge.options import Options
-from selenium.webdriver.edge.service import Service
-from selenium.webdriver.common.by import By
-from selenium.webdriver.common.keys import Keys
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.common.exceptions import WebDriverException, StaleElementReferenceException
-
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PORTA_EDGE = 9222
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+
+from modulos.playwright_compat import (
+    webdriver, Options, By, Keys, WebDriverWait,
+    WebDriverException, StaleElementReferenceException,
+)
+
+PERFIL_EDGE = r"C:\EDGE"
 URL_LISTA = (
     "https://grupoequatorialenergia.sharepoint.com/sites/SolicitaodeMateriais/"
     "Lists/5%20%20Solicitao_Materiais_AT_OBRAS/Aguardando%20Atendimento.aspx"
@@ -36,46 +36,12 @@ def log(mensagem):
     print(mensagem, flush=True)
 
 
-def obter_edge_debug():
-    try:
-        with urlopen(f"http://127.0.0.1:{PORTA_EDGE}/json/version", timeout=2) as resposta:
-            dados = json.loads(resposta.read().decode("utf-8", errors="replace"))
-        if dados.get("webSocketDebuggerUrl") and "Edg/" in str(dados.get("Browser", "")):
-            return dados
-    except Exception:
-        pass
-    return None
-
-
-def localizar_driver_edge():
-    candidatos = []
-    executavel = shutil.which("msedgedriver.exe") or shutil.which("msedgedriver")
-    if executavel:
-        candidatos.append(executavel)
-    raiz = Path.home() / ".cache" / "selenium" / "msedgedriver" / "win64"
-    if raiz.is_dir():
-        candidatos.extend(str(p / "msedgedriver.exe") for p in raiz.iterdir())
-    candidatos = [p for p in candidatos if os.path.isfile(p)]
-    if not candidatos:
-        return None
-    return max(candidatos, key=lambda p: tuple(int(x) if x.isdigit() else 0 for x in Path(p).parent.name.split(".")))
-
-
 def conectar_edge():
-    dados = obter_edge_debug()
-    if not dados:
-        raise RuntimeError("SESSÃO EDGE DO APLICATIVO NÃO ENCONTRADA NA PORTA 9222.")
-    options = Options()
-    options.add_experimental_option("debuggerAddress", f"127.0.0.1:{PORTA_EDGE}")
-    options.page_load_strategy = "eager"
-    driver_path = localizar_driver_edge()
-    try:
-        navegador = webdriver.Edge(service=Service(driver_path), options=options) if driver_path else webdriver.Edge(options=options)
-    except WebDriverException:
-        navegador = webdriver.Edge(options=options)
+    """Conecta ao Edge Playwright persistente iniciado pelo servidor do aplicativo."""
+    navegador = webdriver.Edge(options=Options())
     navegador.set_page_load_timeout(60)
     navegador.implicitly_wait(0)
-    log(f"CONECTADO AO EDGE: {dados.get('Browser', '')}")
+    log(f"CONECTADO AO EDGE PLAYWRIGHT. PERFIL PERSISTENTE: {PERFIL_EDGE}")
     return navegador
 
 
@@ -224,7 +190,8 @@ def executar(arquivo_dados):
         pesquisar_lista(navegador)
         editar_grade(navegador)
         colar_primeira_celula(navegador)
-        log("ENVIO PARA A LISTA AT/OBRAS CONCLUÍDO. AS DEMAIS ABAS FORAM PRESERVADAS.")
+        log("ENVIO PARA A LISTA AT/OBRAS CONCLUÍDO.")
+        log("ABA SHAREPOINT MANTIDA ABERTA PARA CONFERÊNCIA.")
     except Exception as erro:
         log(f"FALHA NO ENVIO SHRPNT: {type(erro).__name__}: {erro}")
         if navegador is not None:
@@ -238,8 +205,13 @@ def executar(arquivo_dados):
     finally:
         if navegador is not None:
             try:
+                try:
+                    if navegador._page is not None and not navegador._page.is_closed():
+                        navegador._page.bring_to_front()
+                except Exception:
+                    pass
                 navegador.service.stop()
-                log("SERVIÇO WEBDRIVER ENCERRADO; EDGE E ABAS PRESERVADOS.")
+                log("CLIENTE PLAYWRIGHT DESCONECTADO; EDGE C:\\EDGE PRESERVADO.")
             except Exception as erro:
                 log(f"AVISO AO ENCERRAR WEBDRIVER: {erro}")
 

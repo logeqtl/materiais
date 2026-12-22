@@ -419,7 +419,7 @@ td.st:hover .pill{transform:scale(1.04);box-shadow:0 6px 12px -6px var(--c)}
 .retirada-grade .regional-table td{padding:6px 4px}
 
 </style>
-<link rel="stylesheet" href="/static/operacao.css?v=20261215.5">
+<link rel="stylesheet" href="/static/operacao.css?v=1.3-cancelar">
 <style>
 
 
@@ -491,6 +491,11 @@ td.st:hover .pill{transform:scale(1.04);box-shadow:0 6px 12px -6px var(--c)}
   50%{opacity:.35}
 }
 </style>
+<style>
+/* ÍCONE DO MÓDULO AJUSTES RESERVA */
+.dock-image-icon{width:22px;height:22px;object-fit:contain;display:block;filter:brightness(0) invert(1);}
+.module-image-icon{width:22px;height:22px;object-fit:contain;display:block;filter:brightness(0) invert(1);}
+</style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -553,6 +558,7 @@ td.st:hover .pill{transform:scale(1.04);box-shadow:0 6px 12px -6px var(--c)}
     <button class="nv tip-r" data-go="MB52" data-tip="MB52 · Estoque SAP" aria-label="MB52"><svg class="ic ic-stock-thin"><use href="#i-stock-stack"/></svg></button>
     <button class="nv tip-r" data-go="CN52N" data-tip="CN52N · Componentes de rede" aria-label="CN52N"><svg class="ic"><use href="#i-list"/></svg></button>
     <button class="nv tip-r" data-go="ZMM" data-tip="ZMM · Relatórios de materiais" aria-label="ZMM"><svg class="ic"><use href="#i-chart"/></svg></button>
+    <button class="nv tip-r" data-go="AJUSTES" data-tip="AJUSTES RESERVA · Preparação de ajustes" aria-label="AJUSTES RESERVA"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5h8l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 20V5a1.5 1.5 0 0 1 1.5-1.5H8Z"/><path d="M15.5 3.8V8H20M8 12h8M8 16h8"/><path d="m7.5 9.5 1.2 1.2 2-2.2"/></svg></button>
     <button class="nv tip-r" data-go="hist" data-tip="Histórico de solicitação" aria-label="Histórico de solicitação"><svg class="ic"><use href="#i-history"/></svg></button>
     <button class="nv tip-r" data-go="BASE" data-tip="Base geral" aria-label="Base geral"><svg class="ic"><use href="#i-calendar"/></svg></button>
     <button class="nv tip-r" id="btnAtualizacao" type="button" data-tip="ATUALIZAÇÃO DO SISTEMA" aria-label="ATUALIZAÇÃO DO SISTEMA">
@@ -601,12 +607,20 @@ td.st:hover .pill{transform:scale(1.04);box-shadow:0 6px 12px -6px var(--c)}
       <label class="search"><svg class="ic"><use href="#i-search"/></svg><input id="q" placeholder="Buscar material, reserva, PEP…" autocomplete="off"></label>
       <span id="chipSlot"></span><button id="clearFilters" class="chip" hidden>Limpar filtros</button>
       <span class="sp"></span>
+      <button class="fbtn" id="btnValidarVisiveis" data-tip="VALIDAR" aria-label="VALIDAR" hidden disabled><svg class="ic"><use href="#i-checkc"/></svg></button>
       <button class="fbtn" id="btnCF" data-tip="LIMPAR TODOS OS FILTROS" aria-label="Limpar todos os filtros" title="Limpar todos os filtros"><svg class="ic"><use href="#i-filter-x"/></svg></button>
       <button class="fbtn" id="btnClear" data-tip="LIMPAR" aria-label="LIMPAR"><svg class="ic"><use href="#i-trash"/></svg></button>
+      <button class="fbtn" id="btnAjustar" data-tip="AJUSTAR" aria-label="AJUSTAR" title="Atualizar dados/ajustes.xlsx" hidden>
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 3.5h8l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 20V5a1.5 1.5 0 0 1 1.5-1.5H8Z"/>
+          <path d="M15.5 3.8V8H20M8 12h8M8 16h8"/>
+          <path d="m7.5 9.5 1.2 1.2 2-2.2"/>
+        </svg>
+      </button>
       <button class="fbtn sap" id="btnSap" data-tip="EXECUTAR SAP" aria-label="EXECUTAR SAP">SAP</button>
       <button class="fbtn" id="btnSaldo" data-tip="ANALISAR SALDO" aria-label="ANALISAR SALDO"><img class="saldo-icon" src="https://cdn-icons-png.flaticon.com/512/839/839289.png" alt=""></button>
       <button class="fbtn" id="btnSync" data-tip="FLUXO AUTOMATE" aria-label="FLUXO AUTOMATE"><svg class="ic"><use href="#i-send"/></svg></button>
-      <button class="fbtn action-icon" id="btnSave" data-tip="SALVAR HISTÓRICO" aria-label="SALVAR HISTÓRICO"><img src="https://cdn-icons-png.flaticon.com/512/69/69539.png" alt=""></button>
+      <button class="fbtn action-icon" id="btnSave" data-tip="SALVAR" aria-label="SALVAR"><img src="https://cdn-icons-png.flaticon.com/512/69/69539.png" alt=""></button>
       <button class="fbtn action-icon" id="btnSend" data-tip="ENVIAR" aria-label="ENVIAR"><img src="https://cdn-icons-png.flaticon.com/256/294/294021.png" alt=""></button>
     </div>
     <div class="tcard stg" style="--i:2">
@@ -751,16 +765,17 @@ td.st:hover .pill{transform:scale(1.04);box-shadow:0 6px 12px -6px var(--c)}
 <div class="toast" id="toast" role="status"></div>
 
 <dialog id="operation"><form method="dialog"><button class="dialogClose" aria-label="Fechar">×</button></form><h3 id="operationTitle"></h3><div id="operationBody"></div></dialog>
-<div class="waitOverlay" id="waitOverlay" hidden role="status"><div><i></i><b id="waitTitle"></b></div></div>
+<dialog id="confirmActionDialog" aria-labelledby="confirmActionTitle" aria-describedby="confirmActionMessage"><div class="confirm-action-card"><span class="confirm-action-eyebrow">CONFIRMAÇÃO</span><h3 id="confirmActionTitle">Confirmar ação</h3><p id="confirmActionMessage"></p><div class="confirm-action-buttons"><button type="button" class="btn ghost" id="confirmActionCancel">Cancelar</button><button type="button" class="btn pri" id="confirmActionAccept">Confirmar</button></div></div></dialog>
+<div class="waitOverlay" id="waitOverlay" hidden role="status"><div><i></i><b id="waitTitle"></b><button type="button" id="waitCancel" hidden title="CANCELAR" aria-label="Cancelar processamento"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/></svg></button></div></div>
 <div class="pop columnFilterMenu" id="columnFilterMenu" role="menu" aria-label="Filtrar valores da coluna"></div>
 <div class="pop colorMenu" id="colorFilterMenu" role="menu" aria-label="Filtrar por cor">
 <button class="pi" data-color="" onclick="definirFiltroCor(event, this.dataset.color)">Todas as cores</button><button class="pi" data-color="red" onclick="definirFiltroCor(event, this.dataset.color)">Vermelhas</button><button class="pi" data-color="green" onclick="definirFiltroCor(event, this.dataset.color)">Verdes</button><button class="pi" data-color="none" onclick="definirFiltroCor(event, this.dataset.color)">Sem validação</button></div><span class="srOnly" id="statusBar" role="status"></span>
-<script src="/static/layout.js?v=20261215.4"></script>
-<script src="/static/historico.js?v=20261215.4"></script>
-<script src="/static/grade.js?v=20261215.5"></script>
-<script src="/static/operacao.js?v=20261215.4"></script>
-<script src="/static/fila.js?v=20261215.4"></script>
-<script src="/static/atualizacao.js?v=1.0.0"></script>
+<script src="/static/layout.js?v=1.2.6"></script>
+<script src="/static/historico.js?v=1.2.6"></script>
+<script src="/static/grade.js?v=1.2.8-local-ajustar1"></script>
+<script src="/static/operacao.js?v=1.3-cancelar"></script>
+<script src="/static/fila.js?v=1.2.6"></script>
+<script src="/static/atualizacao.js?v=1.2.6"></script>
 
 <script>
 document.querySelectorAll('.grade-toggle').forEach(function(button){

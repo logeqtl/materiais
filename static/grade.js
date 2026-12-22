@@ -11,6 +11,18 @@ const camposResumo=[
 
 function datasetManualAtivo(){return !!bancoAbas.SHRPNT?.manual;}
 
+// O SALDO LIVRE depende somente de PEP (critério por área), MATERIAL e
+// QTD SOLICITADA. STATUS é o resultado usado diretamente pelo percentual;
+// editar STATUS recalcula o percentual a partir do status sem apagar a análise.
+function colunaAfetaCalculoSaldo(cabecalho){
+    const nome=normalizar(cabecalho).replace(/[^A-Z0-9]/g,'');
+    return new Set([
+        'PEP','ELEMENTOPEP','MATERIAL',
+        'QTDSOLICITADA','QUANTIDADESOLICITADA',
+        'QTDNECESSARIA','QUANTIDADENECESSARIA'
+    ]).has(nome);
+}
+
 function definirColunas(cabecalhos) {
     const nomes=cabecalhos.map(c=>normalizar(c).replace(/[^A-Z0-9]/g,''));
     function localizar(aliases){
@@ -62,9 +74,9 @@ function abrirSeletorValidou(ancora) {
         try {
             const resposta=await api('/editar_celula',{modulo:'SHRPNT',linha,coluna,valor});
             d.linhas[linha][coluna]=resposta.valor||valor;
-            edicaoAplicada(d, true);
+            edicaoAplicada(d, false);
             aplicarFiltrosTabela();
-        } catch(err) { alert(err.message); }
+        } catch(err) { notificarErro('Falha na operação', err.message); }
     }));
     const scroller=document.getElementById('tscroll');
     posicaoSeletorCadastro=[scroller.scrollTop,scroller.scrollLeft];
@@ -95,7 +107,7 @@ function abrirSeletorCadastro(ancora) {
             if(ci>=0)d.linhas[linha][ci]=resp.centro_wms;
             edicaoAplicada(d);
             aplicarFiltrosTabela();
-        } catch(err) { alert(err.message); }
+        } catch(err) { notificarErro('Falha na operação', err.message); }
     }));
     const scroller=document.getElementById('tscroll');
     posicaoSeletorCadastro=[scroller.scrollTop,scroller.scrollLeft];
@@ -105,7 +117,7 @@ function abrirSeletorCadastro(ancora) {
 let posicaoSeletorCadastro=null;
 
 function celulaCN(validacoes){
-    const regras=(validacoes||[]).slice(0,9);
+    const regras=(validacoes||[]).slice(0,10);
     if(!regras.some(v=>typeof v==='boolean'))return '<td><span class="dots none">—</span></td>';
     const falhas=REGRAS.filter((_,i)=>regras[i]===false);
     return '<td><span class="dots" title="'+(falhas.length?'Divergências: '+falhas.join(', '):'Sem divergências nas regras avaliadas')+'">'+
@@ -159,14 +171,13 @@ async function editarCelula(td, forcarTexto) {
             if (Array.isArray(resultado.validacoes)) dataset.validacoes = resultado.validacoes;
             td.classList.remove("cell-editing");
             aplicarFiltrosTabela();
-            const nomeColunaEditada=normalizar(dataset.cabecalhos?.[coluna]||'').replace(/[^A-Z0-9]/g,'');
-            const preservarSaldo=modulo==='SHRPNT' && ['STATUS','VALIDOU'].includes(nomeColunaEditada);
-            edicaoAplicada(dataset,preservarSaldo);
+            const invalidarSaldo=modulo==='SHRPNT' && colunaAfetaCalculoSaldo(dataset.cabecalhos?.[coluna]||'');
+            edicaoAplicada(dataset,invalidarSaldo);
             document.getElementById("statusBar").innerText = "Alteração salva na sessão atual.";
         } catch (erro) {
             td.classList.remove("cell-editing");
             aplicarFiltrosTabela();
-            alert("Falha ao salvar a célula: " + erro.message);
+            notificarErro('Falha ao salvar a célula', erro.message);
         }
     }
 
@@ -285,7 +296,7 @@ document.addEventListener("paste", async function(evento) {
     var inicioVisual = trs.findIndex(function(tr) { return Number(tr.dataset.rowIndex) === intervalo.pasteStartRow; });
     var colInicial = intervalo.colIni;
     if (inicioVisual < 0) {
-        alert("A célula inicial da seleção não está visível. Selecione novamente após aplicar os filtros.");
+        notificarErro('Seleção indisponível','A célula inicial da seleção não está visível. Selecione novamente após aplicar os filtros.');
         return;
     }
     var destinos = [];
@@ -337,15 +348,14 @@ async function salvarEdicaoEmMassa(alteracoes) {
             dataset = bancoAbas[moduloAtivo];
         }
         aplicarFiltrosTabela();
-        const colunasSemImpactoSaldo=new Set((dataset.cabecalhos||[]).map((c,i)=>({nome:normalizar(c).replace(/[^A-Z0-9]/g,''),i}))
-            .filter(x=>['STATUS','VALIDOU'].includes(x.nome)).map(x=>x.i));
-        const somenteCamposSemImpacto=moduloAtivo==='SHRPNT' && alteracoes.length>0 &&
-            alteracoes.every(a=>colunasSemImpactoSaldo.has(Number(a.coluna)));
-        edicaoAplicada(dataset,somenteCamposSemImpacto);
+        const loteAfetaSaldo=moduloAtivo==='SHRPNT' && alteracoes.some(a=>
+            colunaAfetaCalculoSaldo(dataset.cabecalhos?.[Number(a.coluna)]||'')
+        );
+        edicaoAplicada(dataset,loteAfetaSaldo);
         atualizarDestaqueSelecao();
         document.getElementById("statusBar").innerText = resultado.total + " célula(s) atualizadas.";
     } catch (erro) {
-        alert("Falha ao colar os dados: " + erro.message);
+        notificarErro('Falha ao colar os dados', erro.message);
     }
 }
 
@@ -412,7 +422,7 @@ function renderizarMenuFiltroLista(ancora){
  atualizarSelecionarTudoFiltroMenu();
  const rect=ancora?.getBoundingClientRect()||{left:10,bottom:50};menu.classList.add('open');menu.style.left=Math.max(8,Math.min(rect.left,window.innerWidth-280))+'px';menu.style.top=Math.max(8,Math.min(rect.bottom+5,window.innerHeight-390))+'px';
 }
-function salvarFiltrosLista(){localStorage.setItem('solicitacao_filtros_colunas_v2',JSON.stringify(filtrosListaPorModulo));}
+function salvarFiltrosLista(){try{localStorage.setItem('solicitacao_filtros_colunas_v2',JSON.stringify(filtrosListaPorModulo));}catch(erro){console.warn('Não foi possível persistir os filtros de coluna neste perfil:',erro);}}
 function filtrarOpcoesMenu(termo){
  const q=normalizar(termo),col=String(colunaFiltroMenuAberta);
  const valores=valoresUnicosColunaFiltro(col);
@@ -456,7 +466,7 @@ function selecionarValoresFiltro(todos){
  const b=document.querySelector('.color-filter-trigger[data-col="'+col+'"]');if(b)b.classList.toggle('active',!!filtrosListaPorModulo[moduloAtivo][col]?.length);
  atualizarSelecionarTudoFiltroMenu();
 }
-function limparFiltroColuna(){const col=String(colunaFiltroMenuAberta);if(filtrosListaPorModulo[moduloAtivo])delete filtrosListaPorModulo[moduloAtivo][col];salvarFiltrosLista();fecharFiltroLista();construirCabecalhoEFiltrar();}
+function limparFiltroColuna(){const col=String(colunaFiltroMenuAberta);if(filtrosListaPorModulo[moduloAtivo])delete filtrosListaPorModulo[moduloAtivo][col];salvarFiltrosLista();fecharFiltroLista();construirCabecalhoEFiltrar();atualizarFiltroVisivel();toast('Filtro removido','O filtro desta coluna foi limpo.');}
 function fecharFiltroLista(){const m=document.getElementById('columnFilterMenu');if(m)m.classList.remove('open');colunaFiltroMenuAberta=null;}
 document.addEventListener('click',e=>{if(!e.target.closest('#columnFilterMenu')&&!e.target.closest('.color-filter-trigger'))fecharFiltroLista();});
 
@@ -516,12 +526,13 @@ function construirCabecalhoEFiltrar() {
     var dataset = bancoAbas[moduloAtivo] || { cabecalhos: [], linhas: [], parciais: [] };
     var cabecalhos = dataset.cabecalhos || [];
     var linhas = dataset.linhas || [];
+    var permiteAcoesLinha = moduloAtivo === 'AJUSTES' || (moduloAtivo === 'SHRPNT' && dataset.manual);
 
     var emptyState = document.getElementById('empty');
     var grid = document.getElementById('tbl');
     var thead = document.getElementById('thead');
 
-    if (linhas.length === 0 && !dataset.manual) {
+    if (linhas.length === 0 && !dataset.manual && moduloAtivo !== "AJUSTES") {
         grid.style.display = "none";
         emptyState.classList.add("show"); tbodyVazio();
         document.getElementById('tfL').innerText = "0 linhas exibidas";
@@ -546,7 +557,7 @@ function construirCabecalhoEFiltrar() {
         const botao='<button type="button" class="color-filter-trigger'+(ativo?' active':'')+'" data-col="'+c+'" onclick="'+handler+'(event,this)" title="'+escaparHTML(titulo)+'" aria-label="'+escaparHTML(titulo)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6.2 7.1v5.3l-3.6 1.9v-7.2L4 5Z"/></svg></button>';
         trTitulos+='<th><div class="th-inner"><span>'+escaparHTML(campo.titulo)+'</span>'+botao+'</div></th>';
     }
-    if(moduloAtivo==='SHRPNT' && dataset.manual)trTitulos=trTitulos.replace('<tr class="header-titles">','<tr class="header-titles"><th class="row-action-head"></th>');
+    if(permiteAcoesLinha)trTitulos=trTitulos.replace('<tr class="header-titles">','<tr class="header-titles"><th class="row-action-head"></th>');
     if(resumoAtivo)trTitulos+='<th class="cn-summary-head">CN52N</th>';
     trTitulos+='</tr>'; thead.innerHTML=trTitulos;
 
@@ -558,9 +569,10 @@ function aplicarFiltrosTabela() {
     var dataset = bancoAbas[moduloAtivo] || { cabecalhos: [], linhas: [], parciais: [] };
     var cabecalhos = dataset.cabecalhos || [];
     var linhas = dataset.linhas || [];
+    var permiteAcoesLinha = moduloAtivo === 'AJUSTES' || (moduloAtivo === 'SHRPNT' && dataset.manual);
     var parciais = (moduloAtivo === "SHRPNT") ? (dataset.parciais || []) : [];
 
-    if (linhas.length === 0 && !dataset.manual) return;
+    if (linhas.length === 0 && !dataset.manual && moduloAtivo !== "AJUSTES") return;
 
     var termoGlobal = document.getElementById('q').value.toLowerCase().trim();
 
@@ -640,7 +652,7 @@ function aplicarFiltrosTabela() {
         var inicioValidacao = Number.isInteger(dataset.validacao_inicio) ? dataset.validacao_inicio : -1;
 
         htmlLinhas += '<tr data-row-index="' + r + '">';
-        if (moduloAtivo === 'SHRPNT' && dataset.manual) htmlLinhas += '<td class="row-action-cell"><button type="button" class="row-delete-btn" data-delete-row="' + r + '" title="Excluir esta linha" aria-label="Excluir linha ' + (r + 1) + '">×</button></td>';
+        if (permiteAcoesLinha) htmlLinhas += '<td class="row-action-cell"><button type="button" class="row-delete-btn" data-delete-row="' + r + '" title="Excluir esta linha" aria-label="Excluir linha ' + (r + 1) + '">×</button></td>';
         for (const campo of colunasVisiveis) {
             const j=campo.indice;
             var val = (linha[j] !== null && linha[j] !== undefined) ? linha[j] : "";
@@ -665,7 +677,7 @@ function aplicarFiltrosTabela() {
                 : "";
             const tituloCelula = atributoSaldoMaterial ? "" : ' title="Arraste para selecionar · Ctrl+C copiar · Ctrl+V colar · Duplo clique editar"';
 
-            if (moduloAtivo === "SHRPNT" && inicioValidacao >= 0 && indiceValidacao >= 0 && indiceValidacao < validacoesLinha.length && typeof validacoesLinha[indiceValidacao] === "boolean") {
+            if ((moduloAtivo === "SHRPNT" || moduloAtivo === "AJUSTES") && inicioValidacao >= 0 && indiceValidacao >= 0 && indiceValidacao < validacoesLinha.length && typeof validacoesLinha[indiceValidacao] === "boolean") {
                 classesCelula.push(validacoesLinha[indiceValidacao] ? "cn52n-valid-cell" : "cn52n-invalid-cell");
             } else if (moduloAtivo === "SHRPNT" && j === idxStatus && val !== "") {
                 conteudo = badgeStatusHTML(val);
@@ -680,76 +692,37 @@ function aplicarFiltrosTabela() {
         htmlLinhas += "</tr>";
     }
 
-    if (moduloAtivo === "SHRPNT" && dataset.manual) {
+    if (permiteAcoesLinha) {
         const colspanRodape=Math.max(1,colunasVisiveis.length)+1+(resumoAtivo?1:0);
         htmlLinhas += '<tr class="add-line-row"><td colspan="' + colspanRodape + '"><div class="add-line-actions">' +
           '<button type="button" class="add-line-btn" title="Adicionar linha" aria-label="Adicionar linha">+</button>' +
-          '<button type="button" class="clear-visible-btn" data-clear-visible title="Limpar linhas visíveis" aria-label="Limpar linhas visíveis" style="display:none">' +
+          '<button type="button" class="clear-visible-btn" data-clear-visible title="Limpar linhas visíveis" aria-label="Limpar linhas visíveis" style="display:' + (exibidas>0?'inline-flex':'none') + '">' +
           '<img src="https://cdn-icons-png.flaticon.com/512/626/626185.png" alt="" aria-hidden="true"></button>' +
           '</div></td></tr>';
     }
     tbody.innerHTML = htmlLinhas;
-    const btnLimparVisiveis=tbody.querySelector('[data-clear-visible]');
-    if(btnLimparVisiveis){
-        btnLimparVisiveis.style.display=(moduloAtivo==='SHRPNT'&&dataset.manual&&exibidas>0)?'inline-flex':'none';
-        btnLimparVisiveis.addEventListener('mousedown',e=>e.stopPropagation());
-        btnLimparVisiveis.addEventListener('click',async function(e){
-            e.preventDefault();e.stopPropagation();
-            const indices=[...tbody.querySelectorAll('tr[data-row-index]')]
-              .map(tr=>Number(tr.dataset.rowIndex)).filter(Number.isInteger);
-            if(!indices.length)return;
-            if(!confirm('Confirma a limpeza das linhas visíveis da tabela?'))return;
-            this.disabled=true;
-            try{
-                const resultado=await api('/shrpnt/excluir-linhas',{linhas:indices});
-                await lerEstado();
-                edicaoAplicada(bancoAbas.SHRPNT);
-                construirCabecalhoEFiltrar();
-                toast('Linhas removidas',fmt(resultado.excluidas)+' linha(s) excluída(s).');
-            }catch(erro){
-                alert('Não foi possível limpar as linhas visíveis: '+erro.message);
-            }finally{
-                this.disabled=false;
-            }
-        });
-    }
     tbody.querySelectorAll('button[data-cadastro]').forEach(btn=>btn.addEventListener('click',function(){
         abrirSeletorCadastro(this);
     }));
     tbody.querySelectorAll('button[data-validou]').forEach(btn=>btn.addEventListener('click',function(){
         abrirSeletorValidou(this);
     }));
-    tbody.querySelectorAll('[data-delete-row]').forEach(btn=>{
-        btn.addEventListener('mousedown',e=>e.stopPropagation());
-        btn.addEventListener('click',async function(e){
-        e.preventDefault();e.stopPropagation();
-        const indice=Number(this.dataset.deleteRow);
-        if(!Number.isInteger(indice))return;
-        if(!confirm('Excluir somente esta linha da tabela? A demanda original salva no histórico será preservada.'))return;
-        this.disabled=true;
-        try {
-            await api('/shrpnt/excluir-linha',{linha:indice});
-            await lerEstado();
-            edicaoAplicada(bancoAbas.SHRPNT);
-            construirCabecalhoEFiltrar();
-            toast('Linha excluída','A demanda original permanece no histórico.');
-        } catch(erro) { this.disabled=false; alert('Não foi possível excluir a linha: '+erro.message); }
-    });
-    });
     const addLine = tbody.querySelector('.add-line-btn');
     if (addLine) addLine.onclick = async function() {
         addLine.disabled = true;
         try {
-            await api('/shrpnt/adicionar-linha', {});
+            const emAjustes = moduloAtivo === 'AJUSTES';
+            await api(emAjustes ? '/ajustes_reserva/adicionar-linha' : '/shrpnt/adicionar-linha', {});
             await lerEstado();
-            edicaoAplicada(bancoAbas.SHRPNT);
+            if (!emAjustes) edicaoAplicada(bancoAbas.SHRPNT);
             aplicarFiltrosTabela();
-            const nova = tbody.querySelector('tr[data-row-index="' + (bancoAbas.SHRPNT.linhas.length - 1) + '"]');
+            const datasetAtual = emAjustes ? bancoAbas.AJUSTES : bancoAbas.SHRPNT;
+            const nova = tbody.querySelector('tr[data-row-index="' + (datasetAtual.linhas.length - 1) + '"]');
             if (nova) {
                 nova.scrollIntoView({behavior: 'smooth', block: 'nearest'});
             }
         } catch (erro) {
-            alert('Não foi possível adicionar a linha: ' + erro.message);
+            notificarErro('Não foi possível adicionar a linha', erro.message);
             addLine.disabled = false;
         }
     };
@@ -868,4 +841,54 @@ function aplicarFiltrosTabela() {
             requisicaoAtual++;
         }
     }, true);
+})();
+
+
+// Ações de exclusão da grade: delegação estável, instalada uma única vez.
+// Os botões são recriados quando filtros/ordenação redesenham o tbody.
+(function instalarAcoesExclusaoGrade(){
+    const tbody = document.getElementById('tbody');
+    if (!tbody || tbody.dataset.acoesExclusaoInstaladas === '1') return;
+    tbody.dataset.acoesExclusaoInstaladas = '1';
+
+    tbody.addEventListener('click', async function(evento){
+        const botaoLote = evento.target.closest('[data-clear-visible]');
+        const botaoLinha = evento.target.closest('[data-delete-row]');
+        const botao = botaoLote || botaoLinha;
+        if (!botao || !tbody.contains(botao)) return;
+        evento.preventDefault();
+        evento.stopPropagation();
+
+        const emLote = !!botaoLote;
+        const indices = emLote
+            ? Array.from(tbody.querySelectorAll('tr[data-row-index]'))
+                .map(tr => Number(tr.dataset.rowIndex)).filter(Number.isInteger)
+            : [Number(botao.dataset.deleteRow)];
+        if (!indices.length || indices.some(i => !Number.isInteger(i) || i < 0)) return;
+        const emAjustes = moduloAtivo === 'AJUSTES';
+        if (!emAjustes && !bancoAbas?.SHRPNT?.manual) {
+            notificarErro('Exclusão indisponível','A exclusão está disponível somente para linhas inseridas manualmente em VALIDAR.');
+            return;
+        }
+        // Exclusão de linhas é imediata, sem confirmação. A confirmação fica
+        // reservada ao botão LIMPAR, conforme solicitado para evitar cliques extras.
+        botao.disabled = true;
+        try {
+            const prefixo = emAjustes ? '/ajustes_reserva' : '/shrpnt';
+            const resultado = emLote
+                ? await api(prefixo + '/excluir-linhas', {linhas: indices})
+                : await api(prefixo + '/excluir-linha', {linha: indices[0]});
+            await lerEstado();
+            mostrarTabela();
+            if (emLote) {
+                toast('Linhas removidas', `${resultado.excluidas || indices.length} linha(s) excluída(s).`);
+            } else {
+                toast('Linha excluída', emAjustes ? 'A linha foi removida de AJUSTES RESERVA.' : 'A demanda original permanece no histórico.');
+            }
+        } catch (erro) {
+            notificarErro(emLote ? 'Não foi possível excluir as linhas visíveis' : 'Não foi possível excluir a linha', erro.message);
+        } finally {
+            if (botao.isConnected) botao.disabled = false;
+        }
+    });
 })();

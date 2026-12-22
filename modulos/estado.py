@@ -7,6 +7,7 @@ ESTADO = {
     "mb52": {"cabecalhos": [], "linhas": [], "raw_rows": []},
     "cn52n": {"cabecalhos": [], "linhas": []},
     "zmm": {"cabecalhos": [], "linhas": []},
+    "ajustes_reserva": {"cabecalhos": ["MATERIAL", "DESCRICAO", "QTD SOLICITADA", "RESERVA", "ITEM RESERVA", "QTD RESERVA", "DEPOSITO", "LOTE", "RECEBEDOR", "PT. DESCARGA", "DT. NECESSIDADE"], "linhas": [], "validacoes": [], "validacao_inicio": 7, "qtd_reserva_ativa": False},
     "base": {"cabecalhos": [], "linhas": []}
 }
 

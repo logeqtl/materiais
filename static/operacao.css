@@ -426,3 +426,51 @@ td.cell-cadastro{width:1%;min-width:0;max-width:none;padding:4px 8px!important;w
 }
 #saldoMaterialTooltip .smt-error{color:#a85b54}
 #tbody td.material-saldo-hover{cursor:help}
+/* Diálogo próprio do aplicativo: confirmações confiáveis sob automação Playwright. */
+
+#confirmActionDialog{margin:auto;width:min(430px,calc(100vw - 28px));max-width:calc(100vw - 28px);border:0;border-radius:22px;padding:0;color:var(--ink);background:var(--card);box-shadow:var(--sh-l)}
+#confirmActionDialog::backdrop{background:rgba(24,35,31,.34);backdrop-filter:blur(3px)}
+.confirm-action-card{padding:24px}
+.confirm-action-eyebrow{display:block;color:var(--sky-t);font-size:10px;font-weight:850;letter-spacing:.12em;margin-bottom:9px}
+.confirm-action-card h3{margin:0 0 10px;font-size:19px}
+.confirm-action-card p{margin:0;color:var(--ink-2);font-size:13px;line-height:1.55;white-space:pre-wrap}
+.confirm-action-buttons{display:flex;justify-content:flex-end;gap:9px;margin-top:22px}
+.confirm-action-buttons button{min-width:104px}
+
+/* Controles do módulo AJUSTES RESERVA */
+#moduleRail .ajuste-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px;margin-top:24px;align-items:end}
+#moduleRail .ajuste-field{display:flex;flex-direction:column;gap:7px;min-width:0;font-size:10px;font-weight:800;letter-spacing:.06em;color:var(--muted)}
+#moduleRail .ajuste-field select{width:100%;min-width:0;padding:11px 26px 11px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-family:inherit;font-size:12px;font-weight:600;outline:none}
+#moduleRail .ajuste-field select:focus{border-color:var(--enc)}
+#moduleRail .ajuste-field-wide{grid-column:1 / -1}
+#moduleRail .ajuste-field input[type="date"]{width:100%;min-width:0;min-height:40px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-family:inherit;font-size:12px;font-weight:600;outline:none}
+#moduleRail .ajuste-field input[type="date"]:focus{border-color:var(--enc)}
+#moduleRail .ajuste-field input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.72}
+#moduleRail .ajuste-switch{grid-column:1 / -1;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;font-size:11px;font-weight:800;color:var(--ink);cursor:pointer}
+#moduleRail .ajuste-switch input{position:absolute;opacity:0;pointer-events:none}
+#moduleRail .ajuste-switch i{width:38px;height:22px;border-radius:20px;background:#b8c0c7;position:relative;transition:.2s}
+#moduleRail .ajuste-switch i:after{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;border-radius:50%;background:white;transition:.2s}
+#moduleRail .ajuste-switch input:checked+i{background:var(--enc)}
+#moduleRail .ajuste-switch input:checked+i:after{transform:translateX(16px)}
+
+/* Calendário compacto de DATA NECESSIDADE em AJUSTES RESERVA */
+
+#moduleRail .ajuste-date-field{position:relative;grid-column:1 / 2;display:flex;flex-direction:column;gap:7px;min-width:0;font-size:10px;font-weight:800;letter-spacing:.06em;color:var(--muted)}
+#moduleRail .ajuste-date-label{display:block}
+#moduleRail .ajuste-date-trigger{width:100%;min-width:0;min-height:40px;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-family:inherit;font-size:11px;font-weight:600;text-align:left;cursor:pointer}
+#moduleRail .ajuste-date-trigger svg{width:15px;height:15px;flex:0 0 15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;opacity:.7}
+#moduleRail .ajuste-date-trigger:focus-visible{outline:2px solid var(--enc);outline-offset:2px}
+#moduleRail .ajuste-calendar-host{position:absolute;top:calc(100% + 5px);left:0;width:100%;z-index:70}
+#moduleRail .ajuste-calendar-popup{width:100%;padding:8px 6px 9px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 10px 28px rgba(24,39,56,.16);letter-spacing:0}
+#moduleRail .ajuste-calendar-selects{display:grid;grid-template-columns:.85fr 1.15fr;gap:5px;margin-bottom:8px}
+#moduleRail .ajuste-calendar-selects label{display:flex;flex-direction:column;gap:4px;font-size:8px;font-weight:850;letter-spacing:.06em;color:var(--muted)}
+#moduleRail .ajuste-calendar-selects select{width:100%;min-width:0;height:29px;padding:4px 5px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);font-size:10px;font-weight:650;line-height:1.2}
+#moduleRail .ajuste-calendar-week,#moduleRail .ajuste-calendar-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+#moduleRail .ajuste-calendar-week{margin-bottom:4px}
+#moduleRail .ajuste-calendar-week span{font-size:7px;font-weight:850;color:var(--muted);text-align:center}
+#moduleRail .ajuste-calendar-empty{min-height:22px}
+#moduleRail .ajuste-calendar-day{display:flex;align-items:center;justify-content:center;min-width:0;min-height:22px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--ink);font-size:9px;font-weight:600;line-height:1.2;cursor:pointer}
+#moduleRail .ajuste-calendar-day:hover{background:var(--enc-f);color:var(--enc)}
+#moduleRail .ajuste-calendar-day.is-today{border:1px solid var(--enc);font-weight:850}
+
+#waitCancel{display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;color:#c43d3d;padding:2px;cursor:pointer;flex-shrink:0;transition:transform .15s}#waitCancel[hidden]{display:none!important}#waitCancel:hover:not(:disabled){transform:scale(1.12)}#waitCancel:disabled{opacity:.45;cursor:wait}#waitCancel:focus-visible{outline:2px solid currentColor;border-radius:50%}

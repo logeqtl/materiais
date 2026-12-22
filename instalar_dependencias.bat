@@ -1,4 +1,4 @@
-@echo off
+﻿@echo off
 setlocal EnableExtensions EnableDelayedExpansion
 chcp 65001 >nul
 title INSTALADOR - SOLICITACAO MATERIAIS
@@ -6,7 +6,7 @@ cd /d "%~dp0"
 
  echo.
 echo ============================================================
-echo       INSTALADOR - SOLICITACAO MATERIAIS V1.6.28
+echo       INSTALADOR - SOLICITACAO MATERIAIS V1.6.30 PLAYWRIGHT
 echo ============================================================
 echo.
 
@@ -51,24 +51,38 @@ if defined EDGE_EXE (
 :: 2. LOCALIZAR PYTHON
  echo.
 echo [2/5] VERIFICANDO PYTHON...
-set "PYTHON_CMD="
-where py >nul 2>&1
-if not errorlevel 1 (
-  py -3 -c "import sys; print(sys.executable)" >nul 2>&1
-  if not errorlevel 1 set "PYTHON_CMD=py -3"
+set "PYTHON_EXE="
+
+:: Usa a mesma ordem do solicitar.vbs para instalar no Python que realmente abre o painel.
+for %%P in (
+  "%LOCALAPPDATA%\Programs\Python\Python314\python.exe"
+  "%ProgramFiles%\Python314\python.exe"
+  "%ProgramFiles(x86)%\Python314\python.exe"
+  "C:\Python314\python.exe"
+  "%LOCALAPPDATA%\Programs\Python\Python313\python.exe"
+  "%ProgramFiles%\Python313\python.exe"
+  "%ProgramFiles(x86)%\Python313\python.exe"
+  "C:\Python313\python.exe"
+  "%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
+  "%ProgramFiles%\Python312\python.exe"
+  "%ProgramFiles(x86)%\Python312\python.exe"
+  "C:\Python312\python.exe"
+  "%LOCALAPPDATA%\Programs\Python\Python311\python.exe"
+  "%ProgramFiles%\Python311\python.exe"
+  "%ProgramFiles(x86)%\Python311\python.exe"
+  "C:\Python311\python.exe"
+) do if not defined PYTHON_EXE if exist "%%~P" set "PYTHON_EXE=%%~P"
+
+:: Fallback pelo PATH, usando o mesmo pythonw.exe que o solicitar.vbs localizaria.
+if not defined PYTHON_EXE (
+  for /f "delims=" %%P in ('where pythonw.exe 2^>nul') do if not defined PYTHON_EXE if exist "%%~dpPpython.exe" set "PYTHON_EXE=%%~dpPpython.exe"
 )
-if not defined PYTHON_CMD (
-  where python >nul 2>&1
-  if not errorlevel 1 (
-    python -c "import sys; print(sys.executable)" >nul 2>&1
-    if not errorlevel 1 set "PYTHON_CMD=python"
-  )
-)
-if not defined PYTHON_CMD (
+
+if not defined PYTHON_EXE (
   echo [AVISO] Python nao encontrado. Tentando instalar Python 3.14 pelo winget...
   where winget >nul 2>&1
   if errorlevel 1 (
-    echo [ERRO] Instale Python 3.13 ou 3.14 e execute novamente.
+    echo [ERRO] Instale Python 3.11, 3.12, 3.13 ou 3.14 e execute novamente.
     goto :FALHA
   )
   winget install --id Python.Python.3.14 --exact --scope user --silent --accept-package-agreements --accept-source-agreements
@@ -76,27 +90,22 @@ if not defined PYTHON_CMD (
     echo [ERRO] Nao foi possivel instalar o Python.
     goto :FALHA
   )
-  set "PATH=%LOCALAPPDATA%\Programs\Python\Python314;%LOCALAPPDATA%\Programs\Python\Python314\Scripts;%PATH%"
-  where py >nul 2>&1
-  if not errorlevel 1 set "PYTHON_CMD=py -3"
-  if not defined PYTHON_CMD (
-    where python >nul 2>&1
-    if not errorlevel 1 set "PYTHON_CMD=python"
-  )
-  if not defined PYTHON_CMD (
-    echo [ERRO] Python instalado, mas nao localizado nesta sessao. Feche e abra o instalador novamente.
-    goto :FALHA
-  )
+  set "PYTHON_EXE=%LOCALAPPDATA%\Programs\Python\Python314\python.exe"
 )
-echo [OK] Python localizado.
-%PYTHON_CMD% --version
+
+if not exist "%PYTHON_EXE%" (
+  echo [ERRO] O Python selecionado pelo instalador nao foi encontrado: "%PYTHON_EXE%"
+  goto :FALHA
+)
+echo [OK] Python localizado: "%PYTHON_EXE%"
+"%PYTHON_EXE%" --version
 
 :: 3. GARANTIR PIP ATUALIZADO
  echo.
 echo [3/5] VERIFICANDO GERENCIADOR DE PACOTES...
-%PYTHON_CMD% -m pip --version >nul 2>&1
+"%PYTHON_EXE%" -m pip --version >nul 2>&1
 if errorlevel 1 (
-  %PYTHON_CMD% -m ensurepip --upgrade
+  "%PYTHON_EXE%" -m ensurepip --upgrade
   if errorlevel 1 (
     echo [ERRO] Nao foi possivel habilitar o pip.
     goto :FALHA
@@ -108,14 +117,18 @@ if errorlevel 1 (
 :: 4. INSTALAR SOMENTE DEPENDENCIAS AUSENTES
  echo.
 echo [4/5] VERIFICANDO DEPENDENCIAS DO PROJETO...
-%PYTHON_CMD% -c "import importlib.util,subprocess,sys; deps=[('flask','Flask'),('flask_cors','flask-cors'),('openpyxl','openpyxl'),('selenium','selenium'),('win32com','pywin32'),('pythoncom','pywin32')]; missing=[]; [print('[OK] '+pkg+' ja instalado.') if importlib.util.find_spec(mod) else (print('[FALTA] '+pkg), missing.append(pkg)) for mod,pkg in deps]; packages=list(dict.fromkeys(missing)); print('\nInstalando: '+', '.join(packages)) if packages else print('\nTodas as dependencias ja estao instaladas.'); sys.exit(subprocess.call([sys.executable,'-m','pip','install',*packages]) if packages else 0)"
+"%PYTHON_EXE%" -c "import importlib.util,subprocess,sys; deps=[('flask','Flask'),('flask_cors','flask-cors'),('openpyxl','openpyxl'),('playwright','playwright'),('win32com','pywin32'),('pythoncom','pywin32')]; missing=[]; [print('[OK] '+pkg+' ja instalado.') if importlib.util.find_spec(mod) else (print('[FALTA] '+pkg), missing.append(pkg)) for mod,pkg in deps]; packages=list(dict.fromkeys(missing)); print('\nInstalando: '+', '.join(packages)) if packages else print('\nTodas as dependencias ja estao instaladas.'); sys.exit(subprocess.call([sys.executable,'-m','pip','install',*packages]) if packages else 0)"
 if errorlevel 1 (
   echo [ERRO] Falha ao instalar uma ou mais dependencias.
   goto :FALHA
 )
+"%PYTHON_EXE%" -c "from playwright.sync_api import sync_playwright; from importlib.metadata import version; print('[OK] Playwright '+version('playwright')+' pronto para controlar o Microsoft Edge instalado.')"
+if errorlevel 1 (
+  echo [ERRO] Playwright foi listado como instalado, mas nao pode ser importado.
+  goto :FALHA
+)
 
 :: PASTAS DE EXECUCAO
-if not exist "edge" mkdir "edge"
 if not exist "log" mkdir "log"
 if not exist "atd" mkdir "atd"
 if not exist "txt" mkdir "txt"

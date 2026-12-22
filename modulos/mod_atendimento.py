@@ -1,4 +1,5 @@
 """Fila diária, lote ativo e histórico de atendimento."""
+from modulos.gerenciador_processos import verificar as _verificar_cancelamento
 import hashlib
 import json
 import os
@@ -17,7 +18,7 @@ from . import mod_shrpnt as sp
 
 bp_atendimento = Blueprint("atendimento", __name__)
 RAIZ = Path(__file__).resolve().parents[1]
-VERSAO_ATENDIMENTO = "solicitacao-materiais-2026.12.15-validar-painel-04"
+VERSAO_ATENDIMENTO = "solicitacao-materiais-2026.12.17-playwright-edge-17"
 BANCO = RAIZ / "historico" / "atendimentos.sqlite3"
 SEMANA = ("SEG", "TER", "QUA", "QUI", "SEX", "SAB", "DOM")
 FILA = {}
@@ -29,6 +30,8 @@ def configurar_sessao(app):
     # Os módulos originais compartilham uma sessão SAP/Excel e editam por índice.
     @app.before_request
     def proteger_estado():
+        if request.path == "/__local/cancelar":
+            return
         if request.method == "POST" or request.path in ("/atendimento/estado", "/fila", "/historico"):
             TRAVA.acquire()
             g.trava_atendimento = True
@@ -38,6 +41,8 @@ def configurar_sessao(app):
     @app.after_request
     def identificar_revisao(resposta):
         global revisao
+        if request.path == "/__local/cancelar":
+            return resposta
         if request.method == "POST" and resposta.status_code < 300 and request.path != "/fila/importar":
             revisao = uuid4().hex
             if request.path in ("/editar_celula", "/editar_celulas", "/analise_saldo_livre",
@@ -86,6 +91,7 @@ def conectar():
             UNIQUE(demanda_id, chave))""")
         grupos = {}
         for r in db.execute("SELECT rowid AS ordem_antiga,* FROM atendimento_legado ORDER BY rowid"):
+            _verificar_cancelamento()
             demanda_id = "LEGADO:" + r["salvo_em"]
             ordem = grupos.get(demanda_id, 0)
             grupos[demanda_id] = ordem + 1
@@ -115,6 +121,7 @@ def identificar(dados):
     idx = sp._indice_campo_export(cab, ("ID SHAREPOINT", "ID"))
     chaves, ocorrencias = [], Counter()
     for linha in dados["linhas"]:
+        _verificar_cancelamento()
         identificador = texto_seguro(linha[idx]) if idx >= 0 else ""
         if identificador:
             chave = f"{fonte}:id:{identificador}"
@@ -150,15 +157,38 @@ def estado():
 
 @bp_atendimento.post("/atendimento/limpar")
 def limpar():
-    modulo = (request.get_json(silent=True) or {}).get("modulo", "").lower()
+    modulo = str((request.get_json(silent=True) or {}).get("modulo", "")).strip().lower()
+    if modulo == "ajustes":
+        modulo = "ajustes_reserva"
     if modulo not in ESTADO:
         return jsonify(erro="Módulo inválido."), 400
-    ESTADO[modulo] = {"linhas": [], "cabecalhos": [], "parciais": []}
     if modulo == "shrpnt":
-        iniciar_lote(dict(ESTADO[modulo], area="", dias="", chaves=[]))
-    if modulo == "mb52":
-        ESTADO[modulo]["raw_rows"] = []
-    return jsonify(ok=True)
+        # Limpa o lote atual preservando a estrutura esperada pela interface.
+        # A área é zerada deliberadamente: o usuário seleciona a área novamente.
+        dados = {
+            "area": "", "dias": "", "cabecalhos": [], "linhas": [],
+            "parciais": [], "validacoes": [], "validacao_inicio": -1,
+            "chaves": [], "alterado": False, "manual": False,
+            "saldo_analisado": False,
+        }
+        iniciar_lote(dados)
+    elif modulo == "mb52":
+        ESTADO[modulo] = {"cabecalhos": [], "linhas": [], "raw_rows": []}
+    elif modulo == "ajustes_reserva":
+        ESTADO[modulo] = {
+            "cabecalhos": [
+                "MATERIAL", "DESCRICAO", "QTD SOLICITADA", "RESERVA",
+                "ITEM RESERVA", "QTD RESERVA", "DEPOSITO", "LOTE",
+                "RECEBEDOR", "PT DESCARGA", "DT NECESSIDADE",
+            ],
+            "linhas": [],
+            "validacoes": [],
+            "validacao_inicio": 7,
+            "qtd_reserva_ativa": False,
+        }
+    else:
+        ESTADO[modulo] = {"cabecalhos": [], "linhas": [], "parciais": []}
+    return jsonify(ok=True, modulo=modulo)
 
 
 def importar_fila(hoje, agenda):
@@ -167,6 +197,7 @@ def importar_fila(hoje, agenda):
               for area in d.get("areas", [])]
     fontes, falhas, cards = {}, {}, []
     for bloco in blocos:
+        _verificar_cancelamento()
         area = bloco["area"]
         arquivo = sp.arquivo_da_area(area)
         card = dict(bloco, cabecalhos=[], linhas=[], chaves=[])
@@ -192,6 +223,7 @@ def fila_visivel():
     salvas = chaves_salvas()
     cards = []
     for card in FILA["cards"]:
+        _verificar_cancelamento()
         itens = [{"chave": k, "valores": v} for k, v in zip(card["chaves"], card["linhas"]) if k not in salvas]
         cards.append({**{k: v for k, v in card.items() if k not in ("linhas", "chaves", "parciais")},
                       "linhas": itens})
@@ -295,6 +327,7 @@ def salvar():
         "AUT. REGIONAIS": "AUTOMAÇÃO",
     }
     for indice, titulo in enumerate(cab):
+        _verificar_cancelamento()
         coluna = normalizar_texto(titulo).replace(" ", "").replace("?", "")
         if coluna == "VALIDOU":
             linha_vazia[indice] = "NÃO"
@@ -329,6 +362,7 @@ def historico():
     indices_por_cabecalho, registros = {}, []
     with closing(conectar()) as db:
         for r in db.execute("SELECT * FROM atendimento ORDER BY dia, salvo_em, area, demanda_id, ordem"):
+            _verificar_cancelamento()
             cab = r["cabecalhos"]
             if cab not in indices_por_cabecalho:
                 titulos = json.loads(cab)

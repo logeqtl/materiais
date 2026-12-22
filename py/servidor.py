@@ -4,9 +4,7 @@ import subprocess
 import time
 import json
 import csv
-from urllib.parse import quote
-from urllib.request import Request, urlopen
-from threading import Timer
+from urllib.request import urlopen
 
 # As dependências são instaladas pelo instalar_dependencias.bat.
 # Não executar pip automaticamente durante a abertura: pythonw + pip pode abrir
@@ -35,6 +33,13 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(BASE_DIR)
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
+PASTA_PY = os.path.join(BASE_DIR, "py")
+if PASTA_PY not in sys.path:
+    sys.path.insert(0, PASTA_PY)
+
+from zps0001 import atualizar_arquivo as atualizar_arquivo_ajustes, executar_zps0001 as executar_importacao_zps0001
+
+os.environ["SOLICITACAO_EDGE_PROFILE"] = r"C:\EDGE"
 
 PASTA_MODULOS = os.path.join(BASE_DIR, "modulos")
 PASTA_TEMPLATES = os.path.join(BASE_DIR, "templates")
@@ -48,7 +53,6 @@ from modulos.mod_cn52n import bp_cn52n
 from modulos.mod_zmm import bp_zmm
 from modulos.mod_base import bp_base
 from modulos.mod_atualizacao import bp_atualizacao
-from modulos.base_materiais import iniciar_monitoramento_base
 
 from modulos.mod_atendimento import bp_atendimento, configurar_sessao, VERSAO_ATENDIMENTO
 
@@ -85,22 +89,20 @@ AREA_PARA_COLUNA = {
 def _carregar_materiais():
     """Carrega o catálogo CSV uma única vez por execução do servidor."""
     catalogo = {}
-    # Compatibilidade com instalações anteriores, que mantinham o CSV na raiz.
-    # Quando a nova base em /dados chegar, ela passa a ter prioridade.
-    arquivo_materiais = ARQUIVO_MATERIAIS
-    if not os.path.isfile(arquivo_materiais):
-        arquivo_legado = os.path.join(BASE_DIR, "materiais.csv")
-        if os.path.isfile(arquivo_legado):
-            arquivo_materiais = arquivo_legado
-
-    with open(arquivo_materiais, "r", encoding="utf-8-sig", newline="") as arquivo:
+    with open(ARQUIVO_MATERIAIS, "r", encoding="utf-8-sig", newline="") as arquivo:
         leitor = csv.DictReader(arquivo, delimiter=";")
         for item in leitor:
             codigo = str(item.get("MATERIAL", "")).strip()
             if codigo:
                 catalogo[codigo] = {
                     "descricao": str(item.get("DESCRICAO", "") or "").strip(),
-                    "unidade": str(item.get("UNID", item.get("UNID.", "")) or "").strip(),
+                    # O catálogo atual usa UNID; versões anteriores podem usar UNID.
+                    "unidade": str(
+                        item.get("UNID", "") or
+                        item.get("UNID.", "") or
+                        item.get("UNIDADE", "") or
+                        item.get("UNID. MEDIDA", "")
+                    ).strip(),
                 }
     return catalogo
 
@@ -126,6 +128,16 @@ def _preencher_area_linha(estado, linha_idx):
         estado["linhas"][linha_idx][idx_area] = AREA_PARA_COLUNA.get(area, "")
 
 
+def _coluna_afeta_calculo_saldo(nome):
+    """Campos de entrada efetivamente usados pelo cálculo SALDO LIVRE."""
+    chave = "".join(ch for ch in normalizar_texto(nome) if ch.isalnum())
+    return chave in {
+        "PEP", "ELEMENTOPEP", "MATERIAL",
+        "QTDSOLICITADA", "QUANTIDADESOLICITADA",
+        "QTDNECESSARIA", "QUANTIDADENECESSARIA",
+    }
+
+
 def _recalcular_validacoes_edicao(modulo, estado, invalidar_saldo=True):
     if modulo == "SHRPNT" and invalidar_saldo:
         estado["saldo_analisado"] = False
@@ -140,8 +152,8 @@ def _recalcular_validacoes_edicao(modulo, estado, invalidar_saldo=True):
         indices = _indices_shrpnt(cabecalhos[:inicio])
         validacoes = []
         for linha in linhas:
-            resultado = list(linha[inicio:inicio + 9])
-            resultado.extend([None] * max(0, 9 - len(resultado)))
+            resultado = list(linha[inicio:inicio + 10])
+            resultado.extend([None] * max(0, 10 - len(resultado)))
             validacoes.append(_validar_condicional(area, linha, resultado, indices["qtd_solicitada"]))
         estado["validacoes"] = validacoes
         return validacoes
@@ -153,7 +165,7 @@ def _recalcular_validacoes_edicao(modulo, estado, invalidar_saldo=True):
 def _resolver_estado_edicao(modulo):
     mapa = {
         "SHRPNT": "shrpnt", "MB52": "mb52", "CN52N": "cn52n",
-        "ZMM": "zmm", "BASE": "base"
+        "ZMM": "zmm", "AJUSTES": "ajustes_reserva", "BASE": "base"
     }
     chave = mapa.get(modulo)
     return chave, ESTADO.get(chave, {}) if chave else {}
@@ -178,6 +190,209 @@ def _validar_alteracao(estado, item):
     if len(valor) > 10000:
         raise OverflowError("VALOR EXCEDE O LIMITE PERMITIDO.")
     return linha, coluna, valor
+
+
+@app.route('/ajustes_reserva/config', methods=['GET'])
+def obter_config_ajustes_reserva():
+    caminho = os.path.join(BASE_DIR, "json", "ajustes.json")
+    try:
+        with open(caminho, "r", encoding="utf-8") as arquivo:
+            return jsonify(json.load(arquivo))
+    except (OSError, ValueError) as erro:
+        return jsonify({'erro': f'Não foi possível carregar json/ajustes.json: {erro}'}), 500
+
+
+@app.route('/ajustes_reserva/aplicar', methods=['POST'])
+def aplicar_padrao_ajustes_reserva():
+    dados = request.get_json(silent=True) or {}
+    estado = ESTADO.get('ajustes_reserva', {})
+    linhas = estado.get('linhas', [])
+    if not linhas:
+        return jsonify({'erro': 'Não há linhas em AJUSTES RESERVA.'}), 400
+    coluna = str(dados.get('coluna', '')).strip().upper()
+    mapa = {'RECEBEDOR': 8, 'PT DESCARGA': 9, 'DEPOSITO': 6, 'LOTE': 7, 'DT NECESSIDADE': 10, 'DT. NECESSIDADE': 10, 'DATA NECESSIDADE': 10, 'DATA DA NECESSIDADE': 10}
+    if coluna not in mapa:
+        return jsonify({'erro': 'Coluna não permitida.'}), 400
+    valor = str(dados.get('valor', '') or '').strip()
+    if len(valor) > 500:
+        return jsonify({'erro': 'Valor acima do limite.'}), 400
+    for linha in linhas:
+        while len(linha) < 11: linha.append('')
+        linha[mapa[coluna]] = valor
+    return jsonify({'ok': True, 'total': len(linhas)})
+
+
+@app.route('/ajustes_reserva/quantidade', methods=['POST'])
+def ajustar_quantidade_reserva():
+    dados = request.get_json(silent=True) or {}
+    estado = ESTADO.get('ajustes_reserva', {})
+    linhas = estado.get('linhas', [])
+    ativo = bool(dados.get('ativo'))
+    if ativo:
+        for linha in linhas:
+            while len(linha) < 11: linha.append('')
+            linha[5] = linha[2] if len(linha) > 2 else ''
+    estado['qtd_reserva_ativa'] = ativo
+    return jsonify({'ok': True, 'total': len(linhas), 'ativo': ativo})
+
+
+@app.route('/ajustes_reserva/substituir', methods=['POST'])
+def substituir_ajustes_reserva():
+    """Recebe as linhas com divergências de VALIDAR para preparar a tabela AJUSTES RESERVA."""
+    dados = request.get_json(silent=True) or {}
+    linhas = dados.get('linhas')
+    if not isinstance(linhas, list) or len(linhas) > 50000:
+        return jsonify({'erro': 'LISTA DE LINHAS INVÁLIDA OU ACIMA DO LIMITE.'}), 400
+    cabecalhos = ['MATERIAL', 'DESCRICAO', 'QTD SOLICITADA', 'RESERVA', 'ITEM RESERVA', 'QTD RESERVA', 'DEPOSITO', 'LOTE', 'RECEBEDOR', 'PT DESCARGA', 'DT NECESSIDADE']
+    validacoes_recebidas = dados.get('validacoes', [])
+    if not isinstance(validacoes_recebidas, list) or (validacoes_recebidas and len(validacoes_recebidas) != len(linhas)):
+        return jsonify({'erro': 'VALIDAÇÕES DE AJUSTES INVÁLIDAS.'}), 400
+    preparadas = []
+    validacoes_ajustes = []
+    for indice, linha in enumerate(linhas):
+        if not isinstance(linha, list) or len(linha) not in (10, 11):
+            return jsonify({'erro': 'CADA REGISTRO DEVE CONTER MATERIAL, DESCRICAO, QTD SOLICITADA, RESERVA, ITEM RESERVA, QTD RESERVA, DEPOSITO, LOTE, RECEBEDOR E PT DESCARGA.'}), 400
+        valores = [str(valor).strip() if valor is not None else "" for valor in linha]
+        preparadas.append(valores if len(valores) == 11 else valores + [''])
+        origem = validacoes_recebidas[indice] if validacoes_recebidas else []
+        # As marcações chegam na ordem das colunas de AJUSTES, desde MATERIAL.
+        if not isinstance(origem, list):
+            return jsonify({'erro': 'VALIDAÇÕES DE LINHA INVÁLIDAS.'}), 400
+        validacoes_ajustes.append([v if isinstance(v, bool) else None for v in origem[:len(cabecalhos)]])
+    ESTADO['ajustes_reserva'] = {
+        'cabecalhos': cabecalhos,
+        'linhas': preparadas,
+        'validacoes': validacoes_ajustes,
+        'validacao_inicio': 0,
+        'qtd_reserva_ativa': False,
+    }
+    return jsonify({'ok': True, 'total': len(preparadas)})
+
+
+
+
+@app.route('/ajustes_reserva/ajustar', methods=['POST'])
+def executar_ajuste_reserva():
+    """Aciona py/zps0001.py e atualiza dados/ajustes.xlsx sem abrir o Excel."""
+    estado = ESTADO.get('ajustes_reserva', {})
+    linhas_origem = estado.get('linhas', [])
+    if not linhas_origem:
+        return jsonify({'erro': 'NÃO HÁ LINHAS EM AJUSTES RESERVA PARA EXPORTAR.'}), 400
+
+    # Ordem exigida pelo modelo ajustes.xlsx: A:H.
+    indices = (3, 4, 5, 6, 7, 8, 9, 10)
+    dados = []
+    for linha in linhas_origem:
+        valores = list(linha or [])
+        registro = [
+            valores[indice] if indice < len(valores) and valores[indice] is not None else ''
+            for indice in indices
+        ]
+        # Linhas adicionadas, mas ainda totalmente vazias, não entram no Excel.
+        if any(str(valor).strip() for valor in registro):
+            dados.append(registro)
+    if not dados:
+        return jsonify({'erro': 'NÃO HÁ DADOS PREENCHIDOS NAS COLUNAS DE AJUSTE.'}), 400
+
+    try:
+        # Primeiro salva e fecha o XLSX local. Só depois inicia a importação SAP.
+        resultado = atualizar_arquivo_ajustes(dados)
+    except Exception as erro:
+        return jsonify({
+            'erro': f'FALHA AO ATUALIZAR dados/ajustes.xlsx: {type(erro).__name__}: {erro}'
+        }), 500
+
+    try:
+        resultado_sap = executar_importacao_zps0001(resultado['arquivo'])
+    except Exception as erro:
+        return jsonify({
+            'erro': (
+                'O ARQUIVO dados/ajustes.xlsx FOI SALVO, MAS A IMPORTAÇÃO NO SAP '
+                f'ZPS0001 NÃO FOI CONCLUÍDA: {type(erro).__name__}: {erro}. '
+                'Consulte log/zps0001.log.'
+            ),
+            'planilha_salva': True,
+            'arquivo': 'dados/ajustes.xlsx',
+        }), 500
+
+    return jsonify({
+        'ok': True,
+        'total': resultado['total'],
+        'arquivo': 'dados/ajustes.xlsx',
+        'filtros_limpos': resultado['filtros_limpos'],
+        'sap': resultado_sap,
+        'mensagem': 'AJUSTES.XLSX SALVO E COMANDO CARREGAR ARQUIVO ACIONADO NO SAP ZPS0001.',
+    })
+
+
+@app.route('/ajustes_reserva/adicionar-linha', methods=['POST'])
+def adicionar_linha_ajustes_reserva():
+    estado = ESTADO.setdefault('ajustes_reserva', {})
+    cabecalhos = estado.setdefault('cabecalhos', [
+        'MATERIAL', 'DESCRICAO', 'QTD SOLICITADA', 'RESERVA',
+        'ITEM RESERVA', 'QTD RESERVA', 'DEPOSITO', 'LOTE',
+        'RECEBEDOR', 'PT DESCARGA', 'DT NECESSIDADE',
+    ])
+    linhas = estado.setdefault('linhas', [])
+    validacoes = estado.setdefault('validacoes', [])
+    while len(validacoes) < len(linhas):
+        validacoes.append([])
+    if len(validacoes) > len(linhas):
+        del validacoes[len(linhas):]
+    linha = [''] * len(cabecalhos)
+    linhas.append(linha)
+    validacoes.append([])
+    return jsonify({'ok': True, 'linha': len(linhas) - 1, 'total': len(linhas)})
+
+
+@app.route('/ajustes_reserva/excluir-linha', methods=['POST'])
+def excluir_linha_ajustes_reserva():
+    dados = request.get_json(silent=True) or {}
+    try:
+        indice = int(dados.get('linha'))
+    except (TypeError, ValueError):
+        return jsonify({'erro': 'ÍNDICE DE LINHA INVÁLIDO.'}), 400
+
+    estado = ESTADO.get('ajustes_reserva', {})
+    linhas = estado.get('linhas', [])
+    if indice < 0 or indice >= len(linhas):
+        return jsonify({'erro': 'LINHA NÃO ENCONTRADA.'}), 404
+
+    validacoes = estado.setdefault('validacoes', [])
+    while len(validacoes) < len(linhas):
+        validacoes.append([])
+    linhas.pop(indice)
+    validacoes.pop(indice)
+    return jsonify({'ok': True, 'excluidas': 1, 'total': len(linhas)})
+
+
+@app.route('/ajustes_reserva/excluir-linhas', methods=['POST'])
+def excluir_linhas_ajustes_reserva():
+    dados = request.get_json(silent=True) or {}
+    indices = dados.get('linhas')
+    if not isinstance(indices, list) or not indices:
+        return jsonify({'erro': 'NENHUMA LINHA FOI INFORMADA PARA EXCLUSÃO.'}), 400
+
+    estado = ESTADO.get('ajustes_reserva', {})
+    linhas = estado.get('linhas', [])
+    validacoes = estado.setdefault('validacoes', [])
+    while len(validacoes) < len(linhas):
+        validacoes.append([])
+    if len(validacoes) > len(linhas):
+        del validacoes[len(linhas):]
+    try:
+        indices_unicos = sorted({int(indice) for indice in indices}, reverse=True)
+    except (TypeError, ValueError):
+        return jsonify({'erro': 'LISTA DE ÍNDICES INVÁLIDA.'}), 400
+
+    if any(indice < 0 or indice >= len(linhas) for indice in indices_unicos):
+        return jsonify({'erro': 'UMA OU MAIS LINHAS NÃO FORAM ENCONTRADAS.'}), 404
+
+    for indice in indices_unicos:
+        linhas.pop(indice)
+        if indice < len(validacoes):
+            validacoes.pop(indice)
+    return jsonify({'ok': True, 'excluidas': len(indices_unicos), 'total': len(linhas)})
 
 
 @app.route('/editar_celula', methods=['POST'])
@@ -217,9 +432,9 @@ def editar_celula():
         nome_coluna = str(cab[coluna]).strip().upper() if coluna < len(cab) else ''
         if nome_coluna == 'MATERIAL':
             _preencher_material(estado, linha)
-    coluna_sem_impacto_saldo = ''.join(ch for ch in nome_coluna_edicao if ch.isalnum()) in ('STATUS', 'VALIDOU')
+    altera_fator_saldo = modulo == 'SHRPNT' and _coluna_afeta_calculo_saldo(nome_coluna_edicao)
     validacoes = _recalcular_validacoes_edicao(
-        modulo, estado, invalidar_saldo=not (modulo == 'SHRPNT' and coluna_sem_impacto_saldo)
+        modulo, estado, invalidar_saldo=altera_fator_saldo
     )
     return jsonify({'ok': True, 'modulo': modulo, 'linha': linha, 'coluna': coluna, 'valor': valor, 'validacoes': validacoes})
 
@@ -237,6 +452,29 @@ def editar_celulas():
         return jsonify({'erro': 'NENHUMA CÉLULA FOI INFORMADA.'}), 400
     if len(alteracoes) > 50000:
         return jsonify({'erro': 'LIMITE DE 50.000 CÉLULAS POR COLAGEM EXCEDIDO.'}), 413
+
+    # Validação em massa: altera exclusivamente VALIDOU? nas linhas existentes.
+    # Não recalcula saldo, cadastro ou CN52N, pois seus dados não mudaram.
+    if dados.get('validar_visiveis') is True:
+        cab = estado.get('cabecalhos', [])
+        coluna = next((i for i, c in enumerate(cab) if ''.join(ch for ch in normalizar_texto(c) if ch.isalnum()) == 'VALIDOU'), -1)
+        if modulo != 'SHRPNT' or coluna < 0:
+            return jsonify({'erro': 'COLUNA VALIDOU? NÃO DISPONÍVEL.'}), 400
+        linhas = estado.get('linhas', [])
+        indices = set()
+        for item in alteracoes:
+            if not isinstance(item, dict):
+                return jsonify({'erro': 'ALTERAÇÃO INVÁLIDA.'}), 400
+            i = item.get('linha')
+            if type(i) is not int or not 0 <= i < len(linhas) or item.get('coluna') != coluna or item.get('valor') != 'SIM' or coluna >= len(linhas[i]):
+                return jsonify({'erro': 'ALTERAÇÃO INVÁLIDA.'}), 400
+            indices.add(i)
+        resultado = []
+        for i in sorted(indices):
+            if normalizar_texto(linhas[i][coluna]) != 'SIM':
+                linhas[i][coluna] = 'SIM'
+                resultado.append({'linha': i, 'coluna': coluna, 'valor': 'SIM'})
+        return jsonify({'ok': True, 'total': len(resultado), 'alteracoes': resultado})
 
     # A GRADE MANUAL PODE RECEBER MAIS LINHAS DO QUE AS QUE JÁ EXISTEM.
     # A COLAGEM CRIA AS LINHAS NECESSÁRIAS ANTES DE APLICAR O LOTE.
@@ -326,16 +564,14 @@ def editar_celulas():
                     row[idx_centro] = mapa.get(chave, '')
         except (OSError, ValueError, KeyError) as erro:
             return jsonify({'erro': f'FALHA AO VALIDAR CADASTRO JSON: {erro}'}), 500
-    colunas_sem_impacto_saldo = {
-        i for i, nome in enumerate(cabecalhos_lote)
-        if ''.join(ch for ch in normalizar_texto(nome) if ch.isalnum()) in ('STATUS', 'VALIDOU')
-    }
-    lote_somente_campos_sem_impacto = (
-        modulo == 'SHRPNT' and bool(preparadas)
-        and all(coluna in colunas_sem_impacto_saldo for _, coluna, _ in preparadas)
+    lote_altera_fator_saldo = (
+        modulo == 'SHRPNT' and any(
+            _coluna_afeta_calculo_saldo(cabecalhos_lote[coluna])
+            for _, coluna, _ in preparadas
+        )
     )
     validacoes = _recalcular_validacoes_edicao(
-        modulo, estado, invalidar_saldo=not lote_somente_campos_sem_impacto
+        modulo, estado, invalidar_saldo=lote_altera_fator_saldo
     )
     return jsonify({
         'ok': True,
@@ -363,21 +599,57 @@ def home():
     resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
     return resp
 
-def servidor_equatorial_ja_ativo(porta=5001):
-    """Detecta uma instância ativa do Equatorial BI na porta configurada."""
+@app.route('/__local/focar-painel', methods=['POST'])
+def focar_painel_existente():
+    """Pede à instância proprietária para trazer o painel já aberto para frente."""
     try:
-        with urlopen(f"http://127.0.0.1:{porta}/", timeout=1.5) as resposta:
-            conteudo = resposta.read(8192).decode("utf-8", errors="ignore").lower()
-        return "equatorial bi" in conteudo
+        from modulos.playwright_edge import executar_no_edge
+
+        endereco = f"http://{request.host}"
+
+        def focar(browser, context):
+            pagina = next(
+                (p for p in context.pages if not p.is_closed() and p.url.rstrip("/") == endereco.rstrip("/")),
+                None,
+            )
+            paginas_abertas = [p for p in context.pages if not p.is_closed()]
+            if pagina is None:
+                pagina = next((p for p in paginas_abertas if _aba_edge_vazia(p)), None)
+            # launch_persistent_context pode devolver uma página inicial que não é
+            # literalmente about:blank (por exemplo, chrome://newtab). Igual ao ATD,
+            # reutilizamos a primeira página existente em vez de criar uma segunda.
+            if pagina is None:
+                pagina = paginas_abertas[0] if paginas_abertas else context.new_page()
+            if pagina.url.rstrip("/") != endereco.rstrip("/"):
+                pagina.goto(endereco, wait_until="domcontentloaded", timeout=45000)
+            _fechar_abas_vazias_extras(context, pagina)
+            pagina.bring_to_front()
+            return pagina.url
+
+        url = executar_no_edge(focar, timeout=30)
+        return jsonify({"ok": True, "url": url})
+    except Exception as erro:
+        return jsonify({"ok": False, "erro": f"{type(erro).__name__}: {erro}"}), 500
+
+def servidor_equatorial_ja_ativo(porta=5001):
+    """Detecta esta aplicação pela rota de versão e pela raiz real do projeto."""
+    try:
+        with urlopen(f"http://127.0.0.1:{porta}/versao_atendimento", timeout=0.35) as resposta:
+            dados = json.load(resposta)
+        raiz_remota = os.path.normcase(os.path.realpath(str(dados.get("raiz", ""))))
+        raiz_local = os.path.normcase(os.path.realpath(BASE_DIR))
+        return bool(raiz_remota and raiz_remota == raiz_local)
     except Exception:
         return False
 
 
 def servidor_agenda_atualizado(porta=5001):
     try:
-        with urlopen(f"http://127.0.0.1:{porta}/versao_atendimento", timeout=2) as resposta:
+        with urlopen(f"http://127.0.0.1:{porta}/versao_atendimento", timeout=0.35) as resposta:
             dados = json.load(resposta)
-        return dados.get("versao") == VERSAO_ATENDIMENTO and dados.get("raiz") == os.path.normcase(BASE_DIR)
+        raiz_remota = os.path.normcase(os.path.realpath(str(dados.get("raiz", ""))))
+        raiz_local = os.path.normcase(os.path.realpath(BASE_DIR))
+        return dados.get("versao") == VERSAO_ATENDIMENTO and raiz_remota == raiz_local
     except Exception:
         return False
 
@@ -386,8 +658,54 @@ def porta_local_ocupada(porta=5001):
     """Verifica a porta sem matar o processo que a estiver utilizando."""
     import socket
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.settimeout(0.4)
+        sock.settimeout(0.08)
         return sock.connect_ex(("127.0.0.1", porta)) == 0
+
+
+def localizar_instancia_deste_projeto(inicial=5001, final=5050):
+    """Localiza instância deste projeto sem aguardar timeout HTTP em portas fechadas.
+
+    A versão anterior consultava /versao_atendimento em 50 portas com timeout de
+    0,7 s cada, podendo atrasar o painel em até 35 segundos. Agora faz primeiro
+    uma conexão TCP muito curta e só consulta HTTP nas portas realmente abertas.
+    """
+    import socket
+    raiz_local = os.path.normcase(os.path.realpath(BASE_DIR))
+    for porta in range(int(inicial), int(final) + 1):
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            sock.settimeout(0.025)
+            if sock.connect_ex(("127.0.0.1", porta)) != 0:
+                continue
+        except OSError:
+            continue
+        finally:
+            try:
+                sock.close()
+            except Exception:
+                pass
+        try:
+            with urlopen(f"http://127.0.0.1:{porta}/versao_atendimento", timeout=0.20) as resposta:
+                dados = json.load(resposta)
+            raiz_remota = os.path.normcase(os.path.realpath(str(dados.get("raiz", ""))))
+            if raiz_remota == raiz_local:
+                return porta, str(dados.get("versao", "desconhecida"))
+        except Exception:
+            continue
+    return None
+
+
+def focar_instancia_existente(porta):
+    """Foca o painel existente sem iniciar outro navegador/perfil."""
+    from urllib.request import Request, urlopen
+    requisicao = Request(
+        f"http://127.0.0.1:{porta}/__local/focar-painel",
+        data=b"{}",
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urlopen(requisicao, timeout=35) as resposta:
+        resposta.read()
 
 
 def selecionar_porta_servidor(inicial=5001, final=5050):
@@ -407,23 +725,6 @@ def selecionar_porta_servidor(inicial=5001, final=5050):
     )
 
 
-def localizar_navegador():
-    """Localiza Edge primeiro e Chrome como alternativa."""
-    caminhos = [
-        os.path.join(os.environ.get("PROGRAMFILES(X86)", ""), "Microsoft", "Edge", "Application", "msedge.exe"),
-        os.path.join(os.environ.get("PROGRAMFILES", ""), "Microsoft", "Edge", "Application", "msedge.exe"),
-        os.path.join(os.environ.get("LOCALAPPDATA", ""), "Microsoft", "Edge", "Application", "msedge.exe"),
-        os.path.join(os.environ.get("PROGRAMFILES(X86)", ""), "Google", "Chrome", "Application", "chrome.exe"),
-        os.path.join(os.environ.get("PROGRAMFILES", ""), "Google", "Chrome", "Application", "chrome.exe"),
-        os.path.join(os.environ.get("LOCALAPPDATA", ""), "Google", "Chrome", "Application", "chrome.exe"),
-    ]
-
-    for caminho in caminhos:
-        if caminho and os.path.isfile(caminho):
-            return caminho
-    return None
-
-
 def _registrar_tela_cheia(mensagem):
     try:
         caminho = os.path.join(BASE_DIR, "log", "fullscreen_startup.log")
@@ -434,288 +735,86 @@ def _registrar_tela_cheia(mensagem):
         pass
 
 
-def listar_janelas_equatorial():
-    """Retorna as janelas visíveis do Edge/Chrome que exibem o Equatorial BI."""
-    if os.name != "nt":
-        return []
-
-    import ctypes
-    from ctypes import wintypes
-
-    user32 = ctypes.windll.user32
-    encontrados = []
-    ENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-    user32.IsWindowVisible.argtypes = [wintypes.HWND]
-    user32.IsWindowVisible.restype = wintypes.BOOL
-    user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
-    user32.GetWindowTextW.restype = ctypes.c_int
-    user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
-    user32.GetClassNameW.restype = ctypes.c_int
-    user32.EnumWindows.argtypes = [ENUMPROC, wintypes.LPARAM]
-    user32.EnumWindows.restype = wintypes.BOOL
-
-    def enumerar(hwnd, _):
-        if not user32.IsWindowVisible(hwnd):
+def _aba_edge_vazia(pagina):
+    """Identifica páginas internas/vazias criadas automaticamente pelo Edge."""
+    try:
+        url = (pagina.url or "").strip().lower()
+        if url in ("", "about:blank", "about:blank#blocked", "data:,",
+                   "edge://newtab", "edge://newtab/", "chrome://newtab", "chrome://newtab/",
+                   "edge://welcome", "edge://welcome/", "edge://new-tab-page/",
+                   "chrome://new-tab-page/"):
             return True
-        titulo = ctypes.create_unicode_buffer(512)
-        classe = ctypes.create_unicode_buffer(128)
-        user32.GetWindowTextW(hwnd, titulo, len(titulo))
-        user32.GetClassNameW(hwnd, classe, len(classe))
-        if "equatorial bi" in titulo.value.casefold() and classe.value.startswith("Chrome_WidgetWin"):
-            encontrados.append(hwnd)
-        return True
-
-    callback = ENUMPROC(enumerar)
-    user32.EnumWindows(callback, 0)
-    return encontrados
-
-
-def localizar_janela_equatorial(timeout=25, janelas_anteriores=None):
-    """Aguarda a nova janela do Equatorial BI aparecer no Edge/Chrome."""
-    if os.name != "nt":
-        return None
-    anteriores = set(janelas_anteriores or [])
-    limite = time.monotonic() + timeout
-    ultima_lista = []
-
-    while time.monotonic() < limite:
-        ultima_lista = listar_janelas_equatorial()
-        novas = [hwnd for hwnd in ultima_lista if hwnd not in anteriores]
-        if novas:
-            return novas[-1]
-        time.sleep(0.25)
-
-    # Se o navegador reutilizou uma janela existente, usa a janela já aberta.
-    return ultima_lista[-1] if ultima_lista else None
-
-
-def edge_debug_ativo(porta=9222):
-    """Retorna os dados CDP do Edge compartilhado, se estiver ativo."""
-    try:
-        with urlopen(f"http://127.0.0.1:{porta}/json/version", timeout=1.5) as resposta:
-            dados = json.loads(resposta.read().decode("utf-8", errors="replace"))
-        navegador = str(dados.get("Browser", ""))
-        return dados if dados.get("webSocketDebuggerUrl") and "Edg/" in navegador else None
-    except Exception:
-        return None
-
-
-def edge_em_execucao():
-    """Detecta Edge aberto sem CDP; não tenta anexar depuração retroativamente."""
-    try:
-        resultado = subprocess.run(
-            ["tasklist", "/FI", "IMAGENAME eq msedge.exe", "/FO", "CSV", "/NH"],
-            capture_output=True, text=True, timeout=5,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        )
-        return "msedge.exe" in (resultado.stdout or "").lower()
+        if url.startswith(("edge://newtab/", "edge://welcome/", "chrome://newtab/",
+                           "edge://new-tab-page/", "chrome://new-tab-page/",
+                           "chrome-search://local-ntp/")):
+            return True
+        if "ntp.msn.com/edge/ntp" in url:
+            return True
+        return False
     except Exception:
         return False
 
 
-def abrir_aba_edge_compartilhado(url, porta=9222):
-    """Abre uma ABA REAL na sessão Edge autenticada, já navegando para a URL."""
-    # O CDP lê a URL até o primeiro '&'. Por isso, codifica-se a URL inteira
-    # e acrescenta-se &for_tab para criar uma aba (não um frame about:blank).
-    destino = quote(url, safe="")
-    requisicao = Request(
-        f"http://127.0.0.1:{porta}/json/new?{destino}&for_tab",
-        data=b"",
-        method="PUT",
-    )
-    with urlopen(requisicao, timeout=12) as resposta:
-        alvo = json.loads(resposta.read().decode("utf-8", errors="replace"))
-    if not alvo.get("id"):
-        raise RuntimeError("EDGE NÃO RETORNOU O IDENTIFICADOR DA NOVA ABA.")
-    return alvo
-
-
-def _janela_ja_esta_em_tela_cheia(hwnd):
-    """Evita enviar F11 novamente quando a janela já está em tela cheia."""
-    if os.name != "nt" or not hwnd:
-        return False
-    import ctypes
-    from ctypes import wintypes
-
-    class RECT(ctypes.Structure):
-        _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long),
-                    ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
-
-    rect = RECT()
-    user32 = ctypes.windll.user32
-    user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(RECT)]
-    user32.GetWindowRect.restype = wintypes.BOOL
-    if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
-        return False
-    largura = user32.GetSystemMetrics(0)
-    altura = user32.GetSystemMetrics(1)
-    return (rect.left <= 0 and rect.top <= 0 and
-            rect.right >= largura - 2 and rect.bottom >= altura - 2)
-
-
-def ativar_tela_cheia_f11(hwnd):
-    """Ativa a janela e envia F11 somente se ela ainda não estiver em tela cheia."""
-    if os.name != "nt" or not hwnd:
-        return False
-
-    import ctypes
-    from ctypes import wintypes
-
-    user32 = ctypes.windll.user32
-    kernel32 = ctypes.windll.kernel32
-    user32.GetForegroundWindow.restype = wintypes.HWND
-    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
-    user32.GetWindowThreadProcessId.restype = wintypes.DWORD
-    user32.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
-    user32.AttachThreadInput.restype = wintypes.BOOL
-    user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
-    user32.BringWindowToTop.argtypes = [wintypes.HWND]
-    user32.SetForegroundWindow.argtypes = [wintypes.HWND]
-    user32.SetFocus.argtypes = [wintypes.HWND]
-    user32.keybd_event.argtypes = [wintypes.BYTE, wintypes.BYTE, wintypes.DWORD, ctypes.c_size_t]
-
-    VK_F11 = 0x7A
-    KEYEVENTF_KEYUP = 0x0002
-    foreground = user32.GetForegroundWindow()
-    foreground_tid = user32.GetWindowThreadProcessId(foreground, None) if foreground else 0
-    target_tid = user32.GetWindowThreadProcessId(hwnd, None)
-    current_tid = kernel32.GetCurrentThreadId()
-    anexados = []
-
-    try:
-        for tid in {foreground_tid, target_tid}:
-            if tid and tid != current_tid and user32.AttachThreadInput(current_tid, tid, True):
-                anexados.append(tid)
-
-        user32.ShowWindow(hwnd, 3)
-        user32.BringWindowToTop(hwnd)
-        user32.SetForegroundWindow(hwnd)
-        user32.SetFocus(hwnd)
-        time.sleep(0.5)
-
-        if _janela_ja_esta_em_tela_cheia(hwnd):
-            _registrar_tela_cheia("JANELA JÁ ESTAVA EM TELA CHEIA; F11 NÃO FOI ALTERNADO.")
-            return True
-
-        user32.keybd_event(VK_F11, 0, 0, 0)
-        time.sleep(0.12)
-        user32.keybd_event(VK_F11, 0, KEYEVENTF_KEYUP, 0)
-        time.sleep(0.35)
-        _registrar_tela_cheia("F11 ENVIADO PARA A JANELA DO EQUATORIAL BI.")
-        return True
-    finally:
-        for tid in reversed(anexados):
-            user32.AttachThreadInput(current_tid, tid, False)
-
-
-def _perfil_edge_em_uso(perfil):
-    """Detecta travas de perfil Chromium sem encerrar nenhum processo/janela."""
-    return any(
-        os.path.lexists(os.path.join(perfil, nome))
-        for nome in ("SingletonLock", "SingletonCookie", "SingletonSocket")
-    )
-
-
-def selecionar_perfil_edge():
-    """Escolhe um perfil livre para o Edge do Equatorial BI sem tocar no Edge pessoal."""
-    base = os.path.join(BASE_DIR, "edge")
-    candidatos = [
-        base,
-        base + "_EQTL",
-        base + "_EQTL_2",
-        base + "_EQTL_3",
-        base + "_EQTL_4",
-    ]
-    for perfil in candidatos:
-        if not _perfil_edge_em_uso(perfil):
-            os.makedirs(perfil, exist_ok=True)
-            return perfil
-    # Último recurso: perfil adicional. Nunca tenta fechar uma sessão já aberta.
-    perfil = base + "_EQTL_" + time.strftime("%Y%m%d_%H%M%S")
-    os.makedirs(perfil, exist_ok=True)
-    return perfil
+def _fechar_abas_vazias_extras(context, pagina_principal):
+    """Remove somente abas vazias duplicadas; nunca fecha abas SAP/usuário."""
+    for outra in list(context.pages):
+        try:
+            if outra is not pagina_principal and not outra.is_closed() and _aba_edge_vazia(outra):
+                outra.close()
+        except Exception:
+            pass
 
 
 def abrir_navegador():
-    """Reutiliza CDP 9222 ou abre Edge dedicado sem fechar outras janelas Edge."""
+    """Abre/reutiliza o painel na sessão C:\\EDGE sem pausas artificiais."""
     url = f"http://127.0.0.1:{PORTA_SERVIDOR}"
-    porta = 9222
-    navegador = localizar_navegador()
-
     try:
-        if not navegador or "msedge.exe" not in navegador.lower():
-            raise FileNotFoundError("MICROSOFT EDGE NÃO ENCONTRADO. A SESSÃO COMPARTILHADA EXIGE EDGE.")
+        from modulos.playwright_edge import executar_no_edge, PERFIL_EDGE
 
-        janelas_antes = listar_janelas_equatorial()
-        debug = edge_debug_ativo(porta)
+        def abrir_painel(browser, context):
+            paginas = [pagina for pagina in context.pages if not pagina.is_closed()]
+            page = next((pagina for pagina in paginas if pagina.url.rstrip("/") == url.rstrip("/")), None)
+            if page is None:
+                page = next((pagina for pagina in paginas if _aba_edge_vazia(pagina)), None)
+            # Se o perfil restaurou uma tela SAP, não a substitui: cria somente
+            # a aba do painel, sem esperar vários segundos nem duplicar newtab.
+            if page is None:
+                page = context.new_page()
+            if page.url.rstrip("/") != url.rstrip("/"):
+                ultimo_erro = None
+                for tentativa in range(1, 8):
+                    try:
+                        page.goto(url, wait_until="domcontentloaded", timeout=5000)
+                        ultimo_erro = None
+                        break
+                    except Exception as erro_navegacao:
+                        ultimo_erro = erro_navegacao
+                        time.sleep(0.15)
+                if ultimo_erro is not None:
+                    raise RuntimeError(f"O servidor local não respondeu em {url}: {ultimo_erro}") from ultimo_erro
+            _fechar_abas_vazias_extras(context, page)
+            page.bring_to_front()
+            return page.url
 
-        if debug:
-            _registrar_tela_cheia("EDGE CDP 9222 JÁ ATIVO. REUTILIZANDO A SESSÃO EXISTENTE.")
-            abrir_aba_edge_compartilhado(url, porta)
-        else:
-            # IMPORTANTE: uma janela Edge comum não aceita CDP retroativamente.
-            # Em vez de fechá-la, inicia-se uma SEGUNDA instância com perfil próprio.
-            # Assim, janelas pessoais e demais aplicações permanecem intactas.
-            perfil = selecionar_perfil_edge()
-            _registrar_tela_cheia(
-                f"EDGE SEM CDP DETECTADO. INICIANDO PERFIL DEDICADO: {perfil}. "
-                "NENHUMA JANELA EXISTENTE SERÁ ENCERRADA."
-            )
-            # O servidor é iniciado pelo pythonw.exe com a janela oculta. Sem
-            # STARTUPINFO explícito, alguns ambientes Windows propagam esse estado
-            # para o processo GUI do Edge, causando uma janela preta/minimizada.
-            # Aqui o Edge recebe explicitamente SW_SHOWNORMAL.
-            inicio_edge = subprocess.STARTUPINFO()
-            inicio_edge.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-            inicio_edge.wShowWindow = 1  # SW_SHOWNORMAL
-            subprocess.Popen(
-                [
-                    navegador,
-                    f"--remote-debugging-port={porta}",
-                    f"--user-data-dir={perfil}",
-                    "--remote-allow-origins=*",
-                    "--no-first-run",
-                    "--no-default-browser-check",
-                    "--new-window",
-                    url,
-                ],
-                cwd=BASE_DIR,
-                startupinfo=inicio_edge,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                stdin=subprocess.DEVNULL,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                close_fds=True,
-            )
-            _registrar_tela_cheia("EDGE INICIADO COM STARTUPINFO SW_SHOWNORMAL; SEM HERDAR ESTADO OCULTO DO PYTHONW.")
-
-            limite = time.monotonic() + 25
-            while time.monotonic() < limite:
-                if edge_debug_ativo(porta):
-                    break
-                time.sleep(0.25)
-
-            if not edge_debug_ativo(porta):
-                raise RuntimeError(
-                    "O EDGE DEDICADO NÃO DISPONIBILIZOU A PORTA 9222. "
-                    "NENHUMA JANELA FOI FECHADA. VERIFIQUE SE A PORTA 9222 JÁ ESTÁ EM USO "
-                    "OU SE O PERFIL DEDICADO ESTÁ BLOQUEADO."
-                )
-            _registrar_tela_cheia("EDGE DEDICADO ABERTO COM CDP 9222. OUTRAS JANELAS FORAM PRESERVADAS.")
-            # O Edge recém-iniciado já recebeu a URL do aplicativo na linha de comando.
-
-        hwnd = localizar_janela_equatorial(timeout=30, janelas_anteriores=janelas_antes)
-        if hwnd:
-            _registrar_tela_cheia("NAVEGADOR ABERTO EM JANELA NORMAL. TELA CHEIA FICA SOB CONTROLE DO USUÁRIO.")
-        else:
-            _registrar_tela_cheia("EQUATORIAL BI ABERTO. TELA CHEIA FICA SOB CONTROLE DO USUÁRIO.")
+        endereco = executar_no_edge(abrir_painel, timeout=30)
+        _registrar_tela_cheia(
+            f"PAINEL ABERTO/REUTILIZADO. PERFIL={PERFIL_EDGE}. URL={endereco}. "
+            "INICIALIZAÇÃO SEM ESPERA FIXA."
+        )
+        return True
     except Exception as erro:
-        _registrar_tela_cheia(f"FALHA AO ABRIR EDGE COMPARTILHADO: {type(erro).__name__}: {erro}")
+        _registrar_tela_cheia(
+            f"FALHA AO INICIAR/ANEXAR EDGE PLAYWRIGHT C:\\EDGE: {type(erro).__name__}: {erro}"
+        )
         if os.name == "nt":
             try:
                 import ctypes
                 ctypes.windll.user32.MessageBoxW(
-                    0, str(erro), "EQUATORIAL BI — FALHA AO ABRIR EDGE", 0x10
+                    0,
+                    str(erro) + "\n\nSe C:\\EDGE já estiver aberto, o projeto tentará conectar à sessão ativa. "
+                    "Não apague a pasta C:\\EDGE.",
+                    "SOLICITAÇÃO DE MATERIAIS — EDGE",
+                    0x10,
                 )
             except Exception:
                 pass
@@ -738,9 +837,9 @@ def enviar_shrpnt_sharepoint():
     try:
         with open(caminho_dados, 'w', encoding='utf-8') as arquivo:
             json.dump({'linhas': linhas}, arquivo, ensure_ascii=False)
-        resultado = subprocess.run(
+        resultado = executar_subprocesso(
             [sys.executable, os.path.join(BASE_DIR, 'py', 'shrpnt.py'), caminho_dados],
-            cwd=BASE_DIR, capture_output=True, text=True, encoding='utf-8', errors='replace',
+            cwd=BASE_DIR, text=True, encoding='utf-8', errors='replace',
             timeout=360, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)
         )
         if resultado.returncode:
@@ -762,25 +861,56 @@ def enviar_shrpnt_sharepoint():
         except OSError:
             pass
 
+from modulos.gerenciador_processos import configurar_cancelamento, executar_subprocesso
+configurar_cancelamento(app)
+
 if __name__ == '__main__':
     try:
-        iniciar_monitoramento_base(_carregar_materiais.cache_clear)
-        # USA UMA PORTA NOVA PARA NÃO REUTILIZAR UMA INSTÂNCIA LEGADA NA 5000.
-        # SE A PORTA ESTIVER OCUPADA POR UM SERVIDOR ANTIGO, PROCURA A PRÓXIMA LIVRE.
-        PORTA_SERVIDOR = selecionar_porta_servidor(5001, 5050)
+        # Antes de escolher uma porta livre, procura qualquer instância desta
+        # mesma pasta. Isso evita criar servidores/Edges paralelos em 5002, 5003...
+        # quando uma execução anterior ainda está ativa em 5001.
+        inicio_verificacao = time.monotonic()
+        existente = localizar_instancia_deste_projeto(5001, 5050)
         _registrar_tela_cheia(
-            f"BUILD={VERSAO_ATENDIMENTO} | RAIZ={BASE_DIR} | "
-            f"PYTHON={sys.executable} | PORTA={PORTA_SERVIDOR}"
+            f"VERIFICAÇÃO DE INSTÂNCIA CONCLUÍDA EM {(time.monotonic() - inicio_verificacao):.3f}s."
         )
-        print(f"SERVIDOR EQUATORIAL BI NA PORTA {PORTA_SERVIDOR}")
-        print("INTERFACE EM ./templates/index.html")
-
-        if servidor_equatorial_ja_ativo(PORTA_SERVIDOR) and servidor_agenda_atualizado(PORTA_SERVIDOR):
-            _registrar_tela_cheia("SERVIDOR EQUATORIAL BI ATUALIZADO JÁ ATIVO; REUTILIZANDO A INSTÂNCIA.")
-            Timer(0.5, abrir_navegador).start()
+        if existente:
+            porta_existente, versao_existente = existente
+            _registrar_tela_cheia(
+                f"INSTÂNCIA DO MESMO PROJETO JÁ ATIVA NA PORTA {porta_existente}; "
+                f"VERSÃO ATIVA={versao_existente}; VERSÃO LOCAL={VERSAO_ATENDIMENTO}. "
+                "NENHUM NOVO EDGE SERÁ INICIADO."
+            )
+            try:
+                focar_instancia_existente(porta_existente)
+            except Exception as erro:
+                _registrar_tela_cheia(
+                    f"NÃO FOI POSSÍVEL FOCAR A INSTÂNCIA EXISTENTE: {type(erro).__name__}: {erro}"
+                )
+            if versao_existente != VERSAO_ATENDIMENTO and os.name == "nt":
+                try:
+                    import ctypes
+                    ctypes.windll.user32.MessageBoxW(
+                        0,
+                        "O SOLICITAÇÃO DE MATERIAIS já está aberto em uma versão anterior.\n\n"
+                        "A janela existente foi reutilizada para evitar abrir um segundo Edge. "
+                        "Para carregar esta atualização, feche a aplicação anterior e execute solicitar.vbs novamente.",
+                        "SOLICITAÇÃO DE MATERIAIS — JÁ EM EXECUÇÃO",
+                        0x30,
+                    )
+                except Exception:
+                    pass
         else:
-            Timer(1.5, abrir_navegador).start()
-            app.run(host='127.0.0.1', port=PORTA_SERVIDOR, debug=False)
+            PORTA_SERVIDOR = selecionar_porta_servidor(5001, 5050)
+            _registrar_tela_cheia(
+                f"BUILD={VERSAO_ATENDIMENTO} | RAIZ={BASE_DIR} | "
+                f"PYTHON={sys.executable} | PORTA={PORTA_SERVIDOR}"
+            )
+            print(f"SERVIDOR EQUATORIAL BI NA PORTA {PORTA_SERVIDOR}")
+            print("INTERFACE EM ./templates/index.html")
+            _registrar_tela_cheia("PAINEL: SERVIDOR FLASK INICIANDO; EDGE SERÁ CONECTADO EM SEGUNDO PLANO.")
+            from modulos.ciclo_painel import servir
+            servir(app, PORTA_SERVIDOR, abrir_navegador, _registrar_tela_cheia)
     except Exception as erro_fatal:
         _registrar_tela_cheia(f"ERRO AO INICIAR SERVIDOR: {type(erro_fatal).__name__}: {erro_fatal}")
         if os.name == "nt":

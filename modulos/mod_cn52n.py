@@ -1,34 +1,24 @@
 # -*- coding: utf-8 -*-
+from modulos.gerenciador_processos import verificar as _verificar_cancelamento
 import os
 import re
-import sys
-import time
-import subprocess
 from threading import Lock
 
 import openpyxl
-from flask import Blueprint, jsonify
+from flask import Blueprint, jsonify, request
 
 from .estado import ESTADO, texto_seguro, normalizar_texto, formatar_valor
 
 bp_cn52n = Blueprint('bp_cn52n', __name__)
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PASTA_PY = os.path.join(BASE_DIR, "py")
-PASTA_TXT = os.path.join(BASE_DIR, "txt")
 PASTA_LOG = os.path.join(BASE_DIR, "log")
-NOME_SCRIPT = "cn52n.py"
-NOME_TXT = "pep.txt"
-NOME_TEMP = "TEMP.xlsx"
-TEMPO_LIMITE = 300
-INTERVALO_ESTABILIDADE = 1
-LEITURAS_ESTAVEIS = 3
 
 CABECALHOS_VALIDACAO = (
     "STATUS", "DIAG. REDE", "D/C", "TIPO MOV.",
-    "PERMITIDO MOV.", "QTD. RESERVA", "RECEBEDOR", "PT. DESCARGA", "DEPÓSITO"
+    "PERMITIDO MOV.", "QTD. RESERVA", "RECEBEDOR", "PT. DESCARGA", "DEPÓSITO", "LOTE"
 )
-CABECALHOS_VALIDACAO_ANTERIOR = CABECALHOS_VALIDACAO[:-1]
+CABECALHOS_VALIDACAO_ANTERIOR = CABECALHOS_VALIDACAO[:-2]
 
 # CAMPOS DO TEMP.XLSX USADOS NA CHAVE E NA VALIDAÇÃO.
 CAMPOS_TEMP = {
@@ -44,6 +34,7 @@ CAMPOS_TEMP = {
     "recebedor": ("Recebedor mercadoria",),
     "ponto": ("Ponto de descarga",),
     "deposito": ("Depósito", "Deposito"),
+    "lote": ("Lote", "LOTE", "Lote de avaliação"),
 }
 
 # CAMPOS DO SHRPNT. A BUSCA PELO CABEÇALHO EVITA DESLOCAMENTO DE COLUNAS
@@ -80,6 +71,7 @@ def _cabecalho_normalizado(valor):
 def _localizar_coluna(cabecalhos, aliases, contexto):
     mapa = {_cabecalho_normalizado(nome): idx for idx, nome in enumerate(cabecalhos)}
     for alias in aliases:
+        _verificar_cancelamento()
         indice = mapa.get(_cabecalho_normalizado(alias))
         if indice is not None:
             return indice
@@ -123,100 +115,16 @@ def _montar_chave(item, reserva, material):
     return "_".join(partes) if all(partes) else ""
 
 
-def localizar_python():
-    local_app = os.environ.get("LOCALAPPDATA", "")
-    candidatos = (
-        os.path.join(local_app, r"Programs\Python\Python314\python.exe"),
-        r"C:\Python314\python.exe",
-        r"C:\Program Files\Python314\python.exe",
-        sys.executable,
-    )
-    for caminho in candidatos:
-        if caminho and os.path.isfile(caminho):
-            return caminho
-    raise FileNotFoundError("PYTHON 3.14 NÃO ENCONTRADO.")
-
-
 def coletar_peps():
     dados = ESTADO["shrpnt"]
     indices = _indices_shrpnt(dados.get("cabecalhos", []))
     unicos = {}
     for linha in dados.get("linhas", []):
+        _verificar_cancelamento()
         pep = _valor(linha, indices["pep"])
         if pep:
             unicos.setdefault(pep.casefold(), pep)
     return list(unicos.values())
-
-
-def _diretorios_temp(pasta_downloads, pasta_script):
-    """Locais mais prováveis para o download do Edge/SAP Fiori."""
-    usuario = os.environ.get("USERPROFILE") or os.path.expanduser("~")
-    local_app = os.environ.get("LOCALAPPDATA", "")
-    candidatos = [
-        os.environ.get("CN52N_DOWNLOAD_DIR", ""),
-        pasta_downloads,
-        os.path.join(usuario, "OneDrive", "Downloads"),
-        pasta_script,
-        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "edge"),
-        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "edge", "Downloads"),
-        os.path.join(usuario, "Desktop"),
-        os.path.join(local_app, "Temp") if local_app else "",
-    ]
-    saida, vistos = [], set()
-    for caminho in candidatos:
-        if not caminho or not os.path.isdir(caminho):
-            continue
-        normalizado = os.path.normcase(os.path.abspath(caminho))
-        if normalizado not in vistos:
-            vistos.add(normalizado)
-            saida.append(os.path.abspath(caminho))
-    return saida
-
-
-def _arquivos_temp_nos_diretorios(diretorios):
-    encontrados = []
-    padrao = re.compile(r"^TEMP(?: \(\d+\))?\.xlsx$", re.IGNORECASE)
-    for raiz in diretorios:
-        profundidade_maxima = 2 if os.path.basename(raiz).lower() == "downloads" else 0
-        for atual, pastas, arquivos in os.walk(raiz):
-            nivel = 0 if atual == raiz else os.path.relpath(atual, raiz).count(os.sep) + 1
-            if nivel >= profundidade_maxima:
-                pastas[:] = []
-            else:
-                pastas[:] = [p for p in pastas if p not in {
-                    "node_modules", ".git", "__pycache__", "Cache", "Code Cache"
-                }]
-            for nome in arquivos:
-                if padrao.match(nome):
-                    encontrados.append(os.path.join(atual, nome))
-    return encontrados
-
-
-def _snapshot_temp(diretorios):
-    snapshot = {}
-    for caminho in _arquivos_temp_nos_diretorios(diretorios):
-        try:
-            st = os.stat(caminho)
-            snapshot[os.path.normcase(os.path.abspath(caminho))] = (st.st_mtime_ns, st.st_size)
-        except OSError:
-            pass
-    return snapshot
-
-
-def _buscar_temp_novo(diretorios, snapshot, inicio_execucao):
-    candidatos = []
-    for caminho in _arquivos_temp_nos_diretorios(diretorios):
-        try:
-            st = os.stat(caminho)
-        except OSError:
-            continue
-        chave = os.path.normcase(os.path.abspath(caminho))
-        assinatura = (st.st_mtime_ns, st.st_size)
-        if snapshot.get(chave) == assinatura or st.st_mtime < inicio_execucao - 2:
-            continue
-        if st.st_size > 0:
-            candidatos.append((st.st_mtime_ns, caminho))
-    return max(candidatos, default=(0, ""))[1]
 
 
 def _ler_log(caminho):
@@ -227,98 +135,53 @@ def _ler_log(caminho):
         return ""
 
 
-def _aguardar_arquivo(diretorios, processo, log_path, snapshot, inicio_execucao):
-    inicio = time.monotonic()
-    caminho_atual = ""
-    tamanho_anterior = -1
-    leituras_estaveis = 0
-
-    while time.monotonic() - inicio < TEMPO_LIMITE:
-        encontrado = _buscar_temp_novo(diretorios, snapshot, inicio_execucao)
-        if encontrado:
-            try:
-                tamanho_atual = os.path.getsize(encontrado)
-            except OSError:
-                tamanho_atual = 0
-
-            if encontrado != caminho_atual or tamanho_atual != tamanho_anterior:
-                caminho_atual = encontrado
-                tamanho_anterior = tamanho_atual
-                leituras_estaveis = 0
-            elif tamanho_atual > 0:
-                leituras_estaveis += 1
-
-            if leituras_estaveis >= LEITURAS_ESTAVEIS:
-                try:
-                    with open(encontrado, "rb"):
-                        return encontrado
-                except OSError:
-                    leituras_estaveis = 0
-
-        codigo = processo.poll()
-        if codigo is not None and codigo != 0 and not encontrado:
-            detalhe = _ler_log(log_path)
-            complemento = f" DETALHE: {detalhe[-700:]}" if detalhe else ""
-            raise RuntimeError(f"CN52N.PY FINALIZOU COM CÓDIGO {codigo}.{complemento}")
-
-        # CÓDIGO 0 NÃO SIGNIFICA QUE O DOWNLOAD JÁ TERMINOU.
-        time.sleep(INTERVALO_ESTABILIDADE)
-
-    if processo.poll() is None:
-        processo.terminate()
-        try:
-            processo.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            processo.kill()
-
-    detalhe = _ler_log(log_path)
-    codigo = processo.poll()
-    locais = ", ".join(diretorios)
-    complemento = f" LOG: {detalhe[-700:]}" if detalhe else ""
-    raise TimeoutError(
-        f"TEMP.XLSX NÃO FOI LOCALIZADO OU NÃO ESTABILIZOU EM {TEMPO_LIMITE} SEGUNDOS. "
-        f"CÓDIGO DO CN52N.PY: {codigo}. LOCAIS VERIFICADOS: {locais}.{complemento}"
-    )
+def _registrar_cn52n_web(mensagem):
+    try:
+        os.makedirs(PASTA_LOG, exist_ok=True)
+        caminho = os.path.join(PASTA_LOG, "cn52n_web.log")
+        with open(caminho, "a", encoding="utf-8", errors="replace") as arquivo:
+            arquivo.write(str(mensagem).rstrip() + "\n")
+            arquivo.flush()
+    except OSError:
+        pass
 
 
 def _ler_temp(arquivo):
     workbook = openpyxl.load_workbook(arquivo, data_only=True, read_only=True)
     try:
-        planilha = workbook.worksheets[0]
-        dados = [list(linha) for linha in planilha.iter_rows(values_only=True)]
+        rows = workbook.worksheets[0].iter_rows(values_only=True)
+        header = next(rows, None)
+        if not header or not any(v is not None for v in header):
+            raise ValueError("TEMP.XLSX NÃO POSSUI DADOS.")
+        cabecalhos = [texto_seguro(valor) for valor in header]
+        indices = _indices_temp(cabecalhos)
+        linhas, chaves, valores_validacao = [], [], []
+
+        for linha in rows:
+            _verificar_cancelamento()
+            linha = list(linha)
+            if not any(valor is not None and texto_seguro(valor) != "" for valor in linha):
+                continue
+            linha = linha + [None] * max(0, len(cabecalhos) - len(linha))
+            linha = linha[:len(cabecalhos)]
+
+            chave = _montar_chave(
+                _valor(linha, indices["item"]),
+                _valor(linha, indices["reserva"]),
+                _valor(linha, indices["material"]),
+            )
+            valores = [
+                _valor(linha, indices[campo])
+                for campo in ("status", "diagrama", "dc", "tipo_mov", "permitido", "qtd_reserva", "recebedor", "ponto", "deposito", "lote")
+            ]
+
+            chaves.append(chave)
+            valores_validacao.append(valores)
+            linhas.append([chave] + [formatar_valor(valor) for valor in linha])
+
+        return ["CHAVE"] + cabecalhos, linhas, chaves, valores_validacao
     finally:
         workbook.close()
-
-    while dados and not any(valor is not None for valor in dados[-1]):
-        dados.pop()
-    if not dados or not any(valor is not None for valor in dados[0]):
-        raise ValueError("TEMP.XLSX NÃO POSSUI DADOS.")
-
-    cabecalhos = [texto_seguro(valor) for valor in dados[0]]
-    indices = _indices_temp(cabecalhos)
-    linhas, chaves, valores_validacao = [], [], []
-
-    for linha in dados[1:]:
-        if not any(valor is not None and texto_seguro(valor) != "" for valor in linha):
-            continue
-        linha = linha + [None] * max(0, len(cabecalhos) - len(linha))
-        linha = linha[:len(cabecalhos)]
-
-        chave = _montar_chave(
-            _valor(linha, indices["item"]),
-            _valor(linha, indices["reserva"]),
-            _valor(linha, indices["material"]),
-        )
-        valores = [
-            _valor(linha, indices[campo])
-            for campo in ("status", "diagrama", "dc", "tipo_mov", "permitido", "qtd_reserva", "recebedor", "ponto", "deposito")
-        ]
-
-        chaves.append(chave)
-        valores_validacao.append(valores)
-        linhas.append([chave] + [formatar_valor(valor) for valor in linha])
-
-    return ["CHAVE"] + cabecalhos, linhas, chaves, valores_validacao
 
 
 def _valor_numerico(valor):
@@ -349,6 +212,7 @@ def _preencher_itens_reserva_ausentes(cabecalhos_temp, linhas_temp):
     # Para cada MATERIAL_RESERVA, guarda a linha elegível com maior QTD. EM FALTA.
     melhores = {}
     for linha in linhas_temp:
+        _verificar_cancelamento()
         material = _valor(linha, indices_temp["material"] + 1)
         reserva = _valor(linha, indices_temp["reserva"] + 1)
         item = _valor(linha, indices_temp["item"] + 1)
@@ -371,6 +235,7 @@ def _preencher_itens_reserva_ausentes(cabecalhos_temp, linhas_temp):
 
     preenchidos = 0
     for linha in linhas_shrpnt:
+        _verificar_cancelamento()
         if _valor(linha, indices_shrpnt["item_reserva"]):
             continue
 
@@ -392,11 +257,11 @@ def _preencher_itens_reserva_ausentes(cabecalhos_temp, linhas_temp):
 
 
 def _validar_condicional(area, linha, resultado, indice_qtd_solicitada):
-    status, diagrama, dc, tipo_mov, permitido, qtd_reserva, recebedor, ponto, deposito = resultado
+    status, diagrama, dc, tipo_mov, permitido, qtd_reserva, recebedor, ponto, deposito, lote = resultado
 
     # LINHAS SEM CORRESPONDÊNCIA NA CN52N NÃO PODEM SER CONTADAS COMO VÁLIDAS.
-    if all(normalizar_texto(valor) in ("", "ND") for valor in resultado[:8]):
-        return [False] * 9
+    if all(normalizar_texto(valor) in ("", "ND") for valor in resultado):
+        return [False] * 10
 
     area_norm = normalizar_texto(area)
     recebedor_norm = normalizar_texto(recebedor)
@@ -413,7 +278,7 @@ def _validar_condicional(area, linha, resultado, indice_qtd_solicitada):
         "AUT. REGIONAIS": "EQTL/GO",
     }.get(area_norm, "")
 
-    # TODOS OS NOVE CRITÉRIOS POSSUEM RESULTADO BOOLEANO:
+    # TODOS OS DEZ CRITÉRIOS POSSUEM RESULTADO BOOLEANO:
     # TRUE = VERDE / ATENDE; FALSE = VERMELHO / DIVERGÊNCIA.
     status_valido = "LIB" in normalizar_texto(status)
     diagrama_norm = normalizar_texto(diagrama)
@@ -436,6 +301,17 @@ def _validar_condicional(area, linha, resultado, indice_qtd_solicitada):
     )
     deposito_valido = deposito_norm == deposito_esperado
 
+    # LOTE: INVEST para SUBESTAÇÃO/LD/AUTOMAÇÃO AT; nas demais áreas,
+    # a regra depende do prefixo do PEP (GO = INVEST; demais = DESPESA).
+    pep_norm = texto_seguro(pep).strip().upper()
+    if area_norm in ("SUBESTACAO", "LD", "AUTOMACAO AT"):
+        lote_esperado = "INVEST"
+    elif area_norm in ("MANUTENCAO AT", "AUT. REGIONAIS"):
+        lote_esperado = "INVEST" if pep_norm.startswith("GO") else "DESPESA"
+    else:
+        lote_esperado = ""
+    lote_valido = bool(lote_esperado) and normalizar_texto(lote) == lote_esperado
+
     return [
         status_valido,
         diagrama_valido,
@@ -446,20 +322,23 @@ def _validar_condicional(area, linha, resultado, indice_qtd_solicitada):
         recebedor_valido,
         ponto_valido,
         deposito_valido,
+        lote_valido,
     ]
 
 
 def _remover_bloco_validacao(cabecalhos, linhas):
     """Remove blocos de validação de execuções anteriores, onde estiverem."""
-    padroes = (CABECALHOS_VALIDACAO, CABECALHOS_VALIDACAO_ANTERIOR)
+    padroes = (CABECALHOS_VALIDACAO, CABECALHOS_VALIDACAO[:-1], CABECALHOS_VALIDACAO_ANTERIOR)
     cabecalhos = list(cabecalhos)
     linhas = [list(linha) for linha in linhas]
 
     removidos = set()
     for padrao in padroes:
+        _verificar_cancelamento()
         tamanho = len(padrao)
         inicio = 0
         while inicio <= len(cabecalhos) - tamanho:
+            _verificar_cancelamento()
             trecho = tuple(cabecalhos[inicio:inicio + tamanho])
             if trecho == padrao:
                 removidos.update(range(inicio, inicio + tamanho))
@@ -511,6 +390,7 @@ def validar_cn52n(chaves_cn52n, valores_cn52n):
     # A QTD. RESERVA SERÁ COMPARADA INDIVIDUALMENTE COM A QTD. SOLICITADA.
     indices_por_chave = {}
     for indice, linha in enumerate(linhas_originais):
+        _verificar_cancelamento()
         chave = _montar_chave(
             _valor(linha, indices["item_reserva"]),
             _valor(linha, indices["reserva"]),
@@ -522,6 +402,7 @@ def validar_cn52n(chaves_cn52n, valores_cn52n):
     resultados = [["ND"] * len(CABECALHOS_VALIDACAO) for _ in linhas_originais]
     linhas_correspondentes = set()
     for chave, valores in zip(chaves_cn52n, valores_cn52n):
+        _verificar_cancelamento()
         indices_correspondentes = indices_por_chave.get(chave, [])
         if not indices_correspondentes:
             continue
@@ -529,12 +410,14 @@ def validar_cn52n(chaves_cn52n, valores_cn52n):
         resultado = list(valores[:len(CABECALHOS_VALIDACAO)])
         resultado.extend([""] * (len(CABECALHOS_VALIDACAO) - len(resultado)))
         for indice in indices_correspondentes:
+            _verificar_cancelamento()
             resultados[indice] = resultado.copy()
             linhas_correspondentes.add(indice)
 
     validacoes = []
     linhas_saida = []
     for indice, linha in enumerate(linhas_originais):
+        _verificar_cancelamento()
         resultado = resultados[indice]
         validacoes.append(
             _validar_condicional(area, linha, resultado, indices["qtd_solicitada"])
@@ -557,74 +440,63 @@ def validar_cn52n(chaves_cn52n, valores_cn52n):
 
 @bp_cn52n.route('/cn52n_fiori', methods=['POST'])
 def cn52n_fiori():
+    """Executa a CN52N diretamente no Edge Playwright que pertence ao servidor.
+
+    Não cria subprocessos, não abre outro cliente CDP e não depende de arquivos
+    temporários para sinalizar o início do fluxo. Isso mantém o acionamento e a
+    navegação dentro da mesma sessão Playwright usada pelo painel e pela MB52.
+    """
     if not _EXECUCAO_LOCK.acquire(blocking=False):
         return jsonify({"erro": "A EXTRAÇÃO CN52N JÁ ESTÁ EM EXECUÇÃO."}), 409
 
-    processo = None
-    arquivo_estavel = False
-    arquivo_log = ""
+    arquivo_log = os.path.join(PASTA_LOG, "cn52n_web.log")
+    arquivo_detalhe = os.path.join(PASTA_LOG, "cn52n.log")
     arquivo_temp = ""
 
     try:
+        os.makedirs(PASTA_LOG, exist_ok=True)
+        for caminho in (arquivo_log, arquivo_detalhe):
+            _verificar_cancelamento()
+            try:
+                with open(caminho, "w", encoding="utf-8") as log:
+                    log.write("CN52N: SOLICITAÇÃO RECEBIDA PELO PAINEL.\n")
+            except OSError:
+                pass
+        _registrar_cn52n_web("CN52N: BOTÃO ACIONADO; VALIDANDO OS DADOS DA PÁGINA VALIDAR.")
+
         if not ESTADO["shrpnt"].get("linhas"):
-            return jsonify({"erro": "SELECIONE A ÁREA E PREENCHA AS LINHAS ANTES DE EXECUTAR A CN52N."}), 400
+            mensagem = "SELECIONE A ÁREA E PREENCHA AS LINHAS ANTES DE EXECUTAR A CN52N."
+            _registrar_cn52n_web("CN52N NÃO INICIADA: " + mensagem)
+            return jsonify({"erro": mensagem}), 400
 
         try:
             peps = coletar_peps()
         except ValueError as erro:
+            _registrar_cn52n_web("CN52N NÃO INICIADA: " + str(erro))
             return jsonify({"erro": str(erro)}), 400
         if not peps:
-            return jsonify({"erro": "NENHUM PEP ENCONTRADO NA COLUNA 'PEP' DA PÁGINA VALIDAR."}), 400
+            mensagem = "NENHUM PEP ENCONTRADO NA COLUNA 'PEP' DA PÁGINA VALIDAR."
+            _registrar_cn52n_web("CN52N NÃO INICIADA: " + mensagem)
+            return jsonify({"erro": mensagem}), 400
+        _registrar_cn52n_web(f"CN52N: {len(peps)} PEP(S) PRONTO(S). SOLICITANDO ABA AO PLAYWRIGHT.")
 
-        if not os.path.isdir(PASTA_PY):
-            return jsonify({"erro": f"PASTA NÃO ENCONTRADA: {PASTA_PY}"}), 404
-        os.makedirs(PASTA_TXT, exist_ok=True)
-        os.makedirs(PASTA_LOG, exist_ok=True)
+        from .playwright_edge import executar_no_edge
+        from .cn52n_playwright import executar_cn52n_playwright
 
-        arquivo_script = os.path.join(PASTA_PY, NOME_SCRIPT)
-        arquivo_txt = os.path.join(PASTA_TXT, NOME_TXT)
-        pasta_downloads = os.path.join(
-            os.environ.get("USERPROFILE") or os.path.expanduser("~"), "Downloads"
+        # Executa na thread proprietária do Playwright. Não há Popen, segundo
+        # processo Python, reconexão CDP nem inicialização independente do Edge.
+        _registrar_cn52n_web("CN52N: CHAMANDO GERENCIADOR COMPARTILHADO DO EDGE C:\\EDGE.")
+        arquivo_temp = executar_no_edge(
+            lambda browser, context: executar_cn52n_playwright(context, peps),
+            timeout=420,
         )
-        arquivo_log = os.path.join(PASTA_LOG, "cn52n_web.log")
-        diretorios_temp = _diretorios_temp(pasta_downloads, PASTA_PY)
+        _registrar_cn52n_web(f"CN52N: FLUXO PLAYWRIGHT RETORNOU: {arquivo_temp}")
 
-        if not os.path.isfile(arquivo_script):
-            return jsonify({"erro": f"CN52N.PY NÃO ENCONTRADO: {arquivo_script}"}), 404
-        if not diretorios_temp:
-            return jsonify({"erro": "NENHUMA PASTA DE DOWNLOAD VÁLIDA FOI ENCONTRADA."}), 404
-
-        for caminho in (arquivo_txt,):
-            if os.path.exists(caminho):
-                try:
-                    os.remove(caminho)
-                except OSError:
-                    return jsonify({"erro": f"NÃO FOI POSSÍVEL EXCLUIR {os.path.basename(caminho)}. FECHE O ARQUIVO E TENTE NOVAMENTE."}), 400
-
-        # O SNAPSHOT IDENTIFICA O DOWNLOAD NOVO SEM APAGAR OUTROS TEMP.XLSX DO USUÁRIO.
-        snapshot_temp = _snapshot_temp(diretorios_temp)
-        inicio_execucao = time.time()
-
-        with open(arquivo_txt, "w", encoding="utf-8", newline="") as arquivo:
-            arquivo.write("\r\n".join(peps))
-
-        python = localizar_python()
-        creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-
-        with open(arquivo_log, "w", encoding="utf-8", errors="replace") as log:
-            log.write("PASTAS DE DOWNLOAD VERIFICADAS: " + " | ".join(diretorios_temp) + "\n")
-            log.flush()
-            processo = subprocess.Popen(
-                [python, arquivo_script],
-                cwd=PASTA_PY,
-                stdout=log,
-                stderr=subprocess.STDOUT,
-                creationflags=creation_flags,
+        if not arquivo_temp or not os.path.isfile(arquivo_temp):
+            raise RuntimeError(
+                "A CN52N terminou sem gerar TEMP.xlsx. Consulte log/cn52n.log e "
+                "log/cn52n_web.log."
             )
-            arquivo_temp = _aguardar_arquivo(
-                diretorios_temp, processo, arquivo_log, snapshot_temp, inicio_execucao
-            )
-            arquivo_estavel = True
 
         cabecalhos_cn52n, linhas_cn52n, chaves_cn52n, valores_cn52n = _ler_temp(arquivo_temp)
         if not linhas_cn52n:
@@ -647,6 +519,8 @@ def cn52n_fiori():
         except OSError:
             pass
 
+        if (request.get_json(silent=True) or {}).get("resumo_apenas"):
+            return jsonify({"total": len(linhas_cn52n), "correspondencias": correspondencias})
         return jsonify({
             "cabecalhos": cabecalhos_cn52n,
             "linhas": linhas_cn52n,
@@ -665,20 +539,14 @@ def cn52n_fiori():
             },
         })
 
-    except subprocess.TimeoutExpired:
-        return jsonify({"erro": "O PROCESSO CN52N EXCEDEU O TEMPO LIMITE."}), 500
     except Exception as erro:
-        detalhe = _ler_log(arquivo_log) if arquivo_log else ""
-        mensagem = str(erro)
-        if detalhe and "DETALHE:" not in mensagem:
-            mensagem += f"\n{detalhe[-700:]}"
+        _registrar_cn52n_web(f"CN52N: ERRO NO ENDPOINT: {type(erro).__name__}: {erro}")
+        detalhe = _ler_log(arquivo_detalhe) or _ler_log(arquivo_log)
+        mensagem = f"{type(erro).__name__}: {erro}"
+        if detalhe:
+            mensagem += "\n\nLOG CN52N:\n" + detalhe[-3500:]
         return jsonify({"erro": f"ERRO NA AUTOMAÇÃO CN52N: {mensagem}"}), 500
     finally:
-        if processo is not None and processo.poll() is None and not arquivo_estavel:
-            try:
-                processo.terminate()
-            except OSError:
-                pass
         _EXECUCAO_LOCK.release()
 
 

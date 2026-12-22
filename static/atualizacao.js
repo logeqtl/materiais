@@ -74,7 +74,7 @@
       dialogo('Instalando atualização', corpo);
     } catch (erro) {
       if (aplicar) { aplicar.disabled = false; aplicar.textContent = 'TENTAR NOVAMENTE'; }
-      alert('Atualização\n\n' + erro.message);
+      notificarErro('Falha na atualização', erro.message);
     }
   }
 

@@ -22,7 +22,7 @@ const AREAS=[
 ];
 const MAT=[];
 let HIST=[], cur='shrpnt';
-const REGRAS=['Status','Diag. rede','D/C','Tipo mov.','Permitido mov.','Qtd. reserva','Recebedor','Pt. descarga','Depósito'];
+const REGRAS=['Status','Diag. rede','D/C','Tipo mov.','Permitido mov.','Qtd. reserva','Recebedor','Pt. descarga','Depósito','Lote'];
 const STL={ag:'Aguardando atendimento',en:'Encaminhada - MRO',sa:'Sem saldo',ca:'Cancelado'};
 const STI={ag:'clock',en:'send',sa:'boxx',ca:'ban',partial:'info'};
 
@@ -96,15 +96,16 @@ function renderAreaHead(){
   $('#areaSub').textContent=S.stage?('Atualizado às '+S.updated+' · '+dlabel(TODAY)):(a>=0?'Área selecionada · adicione linhas':'Selecione a área para iniciar');
 }
 function cnStats(){
-  const ev=Array(9).fill(0),ok=Array(9).fill(0);let lOk=0,lEv=0;
-  for(const r of S.rows){if(!r.val)continue;let all=true,any=false;r.val.slice(0,9).forEach((v,k)=>{if(typeof v!=='boolean')return;ev[k]++;any=true;if(v)ok[k]++;else all=false});if(any){lEv++;if(all)lOk++}}
-  const E=ev.reduce((a,b)=>a+b,0),O=ok.reduce((a,b)=>a+b,0);
-  return{ev,ok,lOk,lEv,pct:E?O/E*100:0};
+  const ev=Array(10).fill(0),ok=Array(10).fill(0);let lOk=0,lEv=0;
+  for(const r of S.rows){if(!r.val)continue;let all=true,any=false;r.val.slice(0,10).forEach((v,k)=>{if(typeof v!=='boolean')return;ev[k]++;any=true;if(v)ok[k]++;else all=false});if(any){lEv++;if(all)lOk++}}
+  // O percentual geral representa linhas totalmente válidas, não a média de células.
+  // Uma única reprovação em qualquer regra torna a linha reprovada no resumo.
+  return{ev,ok,lOk,lEv,pct:lEv?lOk/lEv*100:0};
 }
 function renderCN(anim){
   const box=$('#cn');
   if(S.stage<2){
-    box.innerHTML='<button class="cnhead" disabled style="cursor:default"><span class="t">Validações CN52N</span><span class="v" style="margin-left:auto">pendente</span></button><div class="cn-empty">Execute a validação no SAP para conferir as 9 regras de cada linha.</div>';
+    box.innerHTML='<button class="cnhead" disabled style="cursor:default"><span class="t">Validações CN52N</span><span class="v" style="margin-left:auto">pendente</span></button><div class="cn-empty">Execute a validação no SAP para conferir as 10 regras de cada linha.</div>';
     return;
   }
   const st=cnStats();
@@ -128,32 +129,41 @@ function renderHstat(){
   const dots='<span class="wk">'+days.map(d=>'<i class="'+(savedDay(d,a)?'ok':'')+'" title="'+dlabelL(d)+(savedDay(d,a)?' · salvo':' · sem registro')+'"></i>').join('')+'</span>';
   b.innerHTML='<span class="ico">'+ic('db','s')+'</span><span class="tx">'+tx+'</span>'+dots;
 }
-function renderRail(first){
-  renderAreaHead();renderCN();renderHstat();
-  const c=counts(), d=bancoAbas.SHRPNT||{};
-  const cab=(d.cabecalhos||[]).map(normalizar);
-  const idxSolic=cab.indexOf('QTD SOLICITADA'), idxAtend=cab.indexOf('QTD ATENDIDA');
-  const numero=v=>{
-    if(typeof v==='number') return Number.isFinite(v)?v:0;
-    let s=String(v??'').trim().replace(/\s/g,'');
-    if(!s) return 0;
-    if(s.includes(',')&&s.includes('.')) s=s.lastIndexOf(',')>s.lastIndexOf('.')?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');
-    else if(s.includes(',')) s=s.replace(',','.');
-    const n=Number(s); return Number.isFinite(n)?n:0;
-  };
-  const idxStatus=cab.indexOf('STATUS');
+function calcularPercentualAtendimento(dados){
+  const cabecalhos=(dados?.cabecalhos||[]).map(normalizar);
+  const indiceStatus=cabecalhos.indexOf('STATUS');
   let totalLinhas=0, linhasAtendidas=0;
-  if(d.saldo_analisado && idxStatus>=0){
-    for(const l of d.linhas||[]){
-      const status=normalizar(l[idxStatus]);
-      if(['ENCAMINHAR','ANALISAR','SEM SALDO'].includes(status)){
+  if(indiceStatus>=0){
+    for(const linha of dados?.linhas||[]){
+      const status=normalizar(linha?.[indiceStatus]);
+      if(status==='ENCAMINHAR'||status==='ANALISAR'||status==='SEM SALDO'){
         totalLinhas++;
         if(status==='ENCAMINHAR'||status==='ANALISAR') linhasAtendidas++;
       }
     }
   }
-  const p=d.saldo_analisado&&totalLinhas>0?clamp(linhasAtendidas/totalLinhas*100,0,100):0;
-  $('#dialSub').textContent=!d.saldo_analisado?'Aguardando análise de saldo':totalLinhas>0?(linhasAtendidas+' de '+totalLinhas+' linhas encaminhadas/analisar'):'Análise concluída · sem linhas válidas';
+  return {
+    totalLinhas,
+    linhasAtendidas,
+    percentual: totalLinhas>0?clamp(linhasAtendidas/totalLinhas*100,0,100):0
+  };
+}
+
+function renderRail(first){
+  renderAreaHead();renderCN();renderHstat();
+  const c=counts(), d=bancoAbas.SHRPNT||{};
+  const {totalLinhas, linhasAtendidas, percentual:p}=calcularPercentualAtendimento(d);
+  // O último resultado continua visível quando a análise de saldo fica pendente.
+  // Somente STATUS e o conjunto de linhas classificadas alteram o percentual.
+  if(totalLinhas>0){
+    $('#dialSub').textContent=!d.saldo_analisado
+      ? linhasAtendidas+' de '+totalLinhas+' linhas · percentual preservado; saldo pendente de reanálise'
+      : linhasAtendidas+' de '+totalLinhas+' linhas encaminhadas/analisar';
+  }else{
+    $('#dialSub').textContent=d.saldo_analisado
+      ? 'Análise concluída · sem linhas válidas'
+      : 'Aguardando análise de saldo';
+  }
   if(first){resetLedger();dial.v=0;dial.vel=0;dial.from=0;dial.target=0;cancelAnimationFrame(dial.raf);dial.raf=0;drawDial();setTimeout(()=>{updateLedger();dialTo(p)},420)}
   else{updateLedger();dialTo(p)}
 }
@@ -181,6 +191,52 @@ function areaMenu(anchor,mode){
   if(anchor.classList.contains('areabtn'))anchor.setAttribute('aria-expanded','true');
 }
 function toast(t,s){const el=$('#toast');el.innerHTML='<span class="ok">'+ic('check','s')+'</span><span>'+esc(t)+(s?'<small>'+esc(s)+'</small>':'')+'</span>';el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),3600)}
+
+// Confirmações e avisos próprios do aplicativo. Evita window.confirm/alert,
+// que são dispensados automaticamente pelo Playwright quando não há listener.
+let _confirmacaoAtiva = null;
+function confirmarAcao(mensagem, titulo='Confirmar ação', textoConfirmar='Confirmar') {
+  return new Promise(resolve => {
+    const dialogo = document.getElementById('confirmActionDialog');
+    if (!dialogo) {
+      console.error('Modal de confirmação não encontrado:', mensagem);
+      toast('Confirmação indisponível', 'Recarregue o painel antes de repetir a ação.');
+      resolve(false);
+      return;
+    }
+    if (_confirmacaoAtiva) _confirmacaoAtiva(false);
+    const tituloEl = document.getElementById('confirmActionTitle');
+    const mensagemEl = document.getElementById('confirmActionMessage');
+    const aceitar = document.getElementById('confirmActionAccept');
+    const cancelar = document.getElementById('confirmActionCancel');
+    if (tituloEl) tituloEl.textContent = titulo;
+    if (mensagemEl) mensagemEl.textContent = mensagem;
+    if (aceitar) aceitar.textContent = textoConfirmar;
+
+    let finalizada = false;
+    const concluir = valor => {
+      if (finalizada) return;
+      finalizada = true;
+      dialogo.oncancel = null;
+      if (dialogo.open) dialogo.close();
+      if (_confirmacaoAtiva === concluir) _confirmacaoAtiva = null;
+      resolve(!!valor);
+    };
+    _confirmacaoAtiva = concluir;
+    if (aceitar) aceitar.onclick = () => concluir(true);
+    if (cancelar) cancelar.onclick = () => concluir(false);
+    dialogo.oncancel = evento => { evento.preventDefault(); concluir(false); };
+    if (dialogo.open) dialogo.close();
+    dialogo.showModal();
+    if (cancelar) cancelar.focus();
+  });
+}
+function notificarErro(titulo, detalhe) {
+  const mensagem = String(detalhe ?? 'Ocorreu um erro inesperado.');
+  console.error(titulo, mensagem);
+  if (typeof toast === 'function') toast(titulo, mensagem);
+}
+
 
 /* Alternância de tela cheia controlada pelo usuário */
 (()=>{

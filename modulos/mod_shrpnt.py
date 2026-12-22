@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+from modulos.gerenciador_processos import verificar as _verificar_cancelamento
 import os
 import traceback
 import json
@@ -21,6 +22,7 @@ STATUS_VALIDO = "AGUARDANDO ATENDIMENTO"
 def localizar_coluna_validou(cabecalhos):
     """Localiza VALIDOU? ignorando espaços e sinais de pontuação."""
     for idx, nome in enumerate(cabecalhos):
+        _verificar_cancelamento()
         chave = "".join(ch for ch in normalizar_texto(nome) if ch.isalnum())
         if chave == "VALIDOU":
             return idx
@@ -35,6 +37,7 @@ def coluna_id_sequencial(dados):
         return -1
     primeira_id = ids[0]
     for i in range(1, len(dados)):
+        _verificar_cancelamento()
         try:
             if float(dados[i][primeira_id]) != i:
                 return -1
@@ -47,6 +50,7 @@ def _vazio_invisivel(valor):
         return True
     texto = str(valor)
     for ch in ("\xa0", "\u200b", "\u200c", "\u200d", "\ufeff", "\u2060"):
+        _verificar_cancelamento()
         texto = texto.replace(ch, "")
     return not texto.strip()
 
@@ -161,6 +165,7 @@ def filtrar_demandas(dados, area, dias, itens=None):
 
     linhas_saida = []
     for i in range(1, len(dados)):
+        _verificar_cancelamento()
         linha = dados[i]
 
         # FILTRO GLOBAL: SOMENTE REGISTROS COM VALIDOU? = SIM.
@@ -278,7 +283,8 @@ def selecionar_cadastro_manual():
         return jsonify(erro="COLUNAS DE CADASTRO NÃO ENCONTRADAS."), 400
     dados["linhas"][linha_idx][idx_nome] = valor
     dados["linhas"][linha_idx][idx_centro] = item.get("centro_wms", "") if item else ""
-    dados["saldo_analisado"] = False
+    # Empreiteira/parceira e centro WMS são campos de cadastro; não entram
+    # na fórmula do SALDO LIVRE, portanto preservam a análise e o percentual.
     dados["alterado"] = True
     return jsonify(ok=True, linha=linha_idx, valor=valor, centro_wms=dados["linhas"][linha_idx][idx_centro])
 
@@ -331,7 +337,8 @@ def adicionar_linha_manual():
     dados.setdefault("validacoes", []).append([])
     dados.setdefault("chaves", []).append(f"MANUAL:{len(dados['linhas'])}")
     dados["alterado"] = True
-    dados["saldo_analisado"] = False
+    # Nova linha vazia não altera o conjunto de linhas já analisadas.
+    # PEP/MATERIAL/QTD SOLICITADA invalidarão a análise ao serem preenchidos.
     dados["atualizado_em"] = datetime.now().astimezone().isoformat(timespec="seconds")
     return jsonify(total=len(dados["linhas"]), linha=len(dados["linhas"])-1)
 
@@ -352,7 +359,9 @@ def excluir_linhas_manualmente():
     if any(i < 0 or i >= len(linhas) for i in indices):
         return jsonify(erro="A TABELA FOI ALTERADA. ATUALIZE A GRADE E TENTE NOVAMENTE."), 409
     for i in indices:
+        _verificar_cancelamento()
         for campo in ("linhas", "chaves", "parciais", "validacoes", "raw_rows"):
+            _verificar_cancelamento()
             valores = dados.get(campo)
             if isinstance(valores, list) and i < len(valores):
                 valores.pop(i)
@@ -374,6 +383,7 @@ def excluir_linha_manual():
     if not isinstance(indice, int) or indice < 0 or indice >= len(linhas):
         return jsonify(erro="A LINHA SELECIONADA NÃO EXISTE MAIS."), 404
     for campo in ("linhas", "chaves", "parciais", "validacoes", "raw_rows"):
+        _verificar_cancelamento()
         valores = dados.get(campo)
         if isinstance(valores, list) and indice < len(valores):
             valores.pop(indice)
@@ -402,8 +412,10 @@ def _indice_campo_export(cabecalhos, aliases):
     # das validações CN52N em W, mas o destino Power Automate usa o STATUS original (O).
     mapa = {}
     for i, nome in enumerate(cabecalhos):
+        _verificar_cancelamento()
         mapa.setdefault(_chave_cabecalho_export(nome), i)
     for alias in aliases:
+        _verificar_cancelamento()
         indice = mapa.get(_chave_cabecalho_export(alias))
         if indice is not None:
             return indice
@@ -441,6 +453,7 @@ def montar_matriz_atualizacao(area, cabecalhos, linhas, indices_visiveis):
     indices = {}
     faltantes = []
     for nome, aliases in campos:
+        _verificar_cancelamento()
         indice = _indice_campo_export(cabecalhos, aliases)
         indices[nome] = indice
         if indice < 0:
@@ -467,6 +480,7 @@ def montar_matriz_atualizacao(area, cabecalhos, linhas, indices_visiveis):
     vistos = set()
     referencias = []
     for item in indices_visiveis:
+        _verificar_cancelamento()
         if isinstance(item, bool):
             continue
         try:
@@ -523,6 +537,7 @@ def _localizar_arquivo_atualizar():
     vistos = set()
     tentativas = [caminho_vba]
     for raiz in raizes:
+        _verificar_cancelamento()
         if not raiz:
             continue
         caminho = os.path.normpath(os.path.join(raiz, relativo))
@@ -566,6 +581,7 @@ def _endereco_celula(linha, coluna):
     que no pywin32 late-binding devolve texto e falha com 'str' object is not callable."""
     letras = ""
     while coluna > 0:
+        _verificar_cancelamento()
         coluna, resto = divmod(coluna - 1, 26)
         letras = chr(65 + resto) + letras
     return f"{letras}{linha}"
@@ -588,6 +604,7 @@ def _pastas_log_atualizacao():
     pastas = [os.path.join(pasta_projeto, "log")]
     saida, vistos = [], set()
     for pasta in pastas:
+        _verificar_cancelamento()
         chave = os.path.normcase(os.path.abspath(pasta))
         if chave not in vistos:
             vistos.add(chave)
@@ -600,6 +617,7 @@ def _registrar_atualizacao(caminho, mensagem):
     erros = []
     linha = f"\n[{datetime.now():%d/%m/%Y %H:%M:%S}] {caminho} | {mensagem}\n"
     for pasta_log in _pastas_log_atualizacao():
+        _verificar_cancelamento()
         try:
             os.makedirs(pasta_log, exist_ok=True)
             arquivo_log = os.path.join(pasta_log, "atualizar_onedrive.log")
@@ -646,6 +664,7 @@ def gravar_matriz_onedrive(caminho, aba, tabela_nome, matriz):
 
         if excel_ativo is not None:
             for wb_aberto in excel_ativo.Workbooks:
+                _verificar_cancelamento()
                 try:
                     if _mesmo_arquivo_onedrive(wb_aberto.FullName, caminho):
                         excel = excel_ativo
@@ -668,6 +687,7 @@ def gravar_matriz_onedrive(caminho, aba, tabela_nome, matriz):
             workbook_proprio = True
         else:
             for nome_flag in ("DisplayAlerts", "ScreenUpdating", "EnableEvents"):
+                _verificar_cancelamento()
                 try:
                     flags_originais[nome_flag] = getattr(excel, nome_flag)
                     setattr(excel, nome_flag, False)
@@ -740,6 +760,7 @@ def gravar_matriz_onedrive(caminho, aba, tabela_nome, matriz):
         # mas mantém o ListObject, a formatação, o cabeçalho e os filtros.
         ultima_linha_usada = primeira_linha - 1
         for coluna in range(primeira_coluna, ultima_coluna + 1):
+            _verificar_cancelamento()
             ultima = int(planilha.Cells(planilha.Rows.Count, coluna).End(XL_UP).Row)
             ultima_linha_usada = max(ultima_linha_usada, min(ultima, ultima_linha_tabela))
         ultima_linha_limpar = max(ultima_linha_usada, ultima_linha_dados)
@@ -764,10 +785,12 @@ def gravar_matriz_onedrive(caminho, aba, tabela_nome, matriz):
             leitura = (leitura,)
         divergencias = []
         for i, esperado in enumerate(valores):
+            _verificar_cancelamento()
             obtido = leitura[i]
             if not isinstance(obtido, (tuple, list)):
                 obtido = (obtido,)
             for j, valor_esperado in enumerate(esperado):
+                _verificar_cancelamento()
                 if _normalizar_valor_verificacao(obtido[j]) != _normalizar_valor_verificacao(valor_esperado):
                     divergencias.append(_endereco_celula(primeira_linha + i, primeira_coluna + j))
                     if len(divergencias) >= 8:

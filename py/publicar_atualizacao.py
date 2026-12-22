@@ -21,7 +21,7 @@ MANIFESTO = RAIZ / "atualizacoes" / "manifest.json"
 # Pastas de dados/ambiente local e infraestrutura que nunca são distribuídas.
 COMPONENTES_BLOQUEADOS = {
     ".git", ".github", "atualizacoes", "bootstrap",
-    "dados", "json", "historico", "atd", "iqy", "log",
+    "provisorio", "dados", "json", "historico", "atd", "iqy", "log",
     "backup", "backups", "atualizador", "node_modules",
     ".venv", "venv", "__pycache__", "dist", "build",
 }
