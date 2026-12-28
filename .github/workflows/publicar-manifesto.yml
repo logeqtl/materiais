@@ -2,17 +2,18 @@ name: Atualizar manifesto automaticamente
 
 on:
   push:
-    branches:
-      - main
-    # Toda alteração de arquivo do aplicativo aciona a publicação.
-    # Metadados, documentação e os próprios arquivos de workflow ficam de fora.
+    branches: [main]
+    # Arquivos de infraestrutura, dados locais e o próprio manifesto não alteram a versão do aplicativo.
     paths-ignore:
       - ".github/**"
       - "atualizacoes/**"
-      - "bootstrap/**"
+      - "scripts/**"
       - "README.md"
       - "README_PUBLICACAO.md"
       - ".gitignore"
+      - "dados/**"
+      - "json/**"
+      - "atualizador/**"
 
 permissions:
   contents: write
@@ -25,7 +26,7 @@ jobs:
   publicar:
     runs-on: ubuntu-latest
     steps:
-      - name: Baixar a versão mais recente do projeto
+      - name: Obter a versão mais recente
         uses: actions/checkout@v4
         with:
           ref: main
@@ -36,35 +37,28 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Gerar manifesto de todos os arquivos do aplicativo
+      - name: Gerar e publicar manifesto
         shell: bash
         run: |
           set -euo pipefail
-
           for tentativa in 1 2 3 4 5; do
             git fetch origin main
             git reset --hard origin/main
-
-            python py/publicar_atualizacao.py --auto --note "Atualização automática de arquivos do aplicativo"
-
+            python scripts/publicar_manifesto.py --auto --note "Atualização automática de arquivos do aplicativo"
             if git diff --quiet -- atualizacoes/manifest.json; then
-              echo "Nenhuma diferença de conteúdo. Manifesto já atualizado."
+              echo "Manifesto já representa todos os arquivos distribuíveis."
               exit 0
             fi
-
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add atualizacoes/manifest.json
             git commit -m "Atualizar manifesto automaticamente"
-
             if git push origin HEAD:main; then
               echo "Manifesto publicado com sucesso."
               exit 0
             fi
-
-            echo "A branch main recebeu outra alteração. Recalculando manifesto..."
+            echo "Concorrência na main; recalculando."
             sleep 2
           done
-
           echo "Não foi possível publicar o manifesto após cinco tentativas."
           exit 1
