@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "atualizacoes" / "manifest.json"
 ALLOWED_DIRS = {"api", "automation", "core", "config", "static", "templates"}
 ALLOWED_ROOT = {"servidor.py", "atualizador.py", "solicitar.vbs", "instalar_dependencias.bat"}
-BLOCKED_PATHS = {"automation/mro.py"}
+BLOCKED_PATHS = {"automation/mro.py", "config/sap.yaml"}
 BLOCKED_DIRS = {".git", ".github", "atualizacoes", "scripts", "migration", "dados", "atualizador", "log", "atd", "iqy", "historico", "backup", "backups", "__pycache__", ".venv", "venv", "node_modules", "dist", "build"}
 BLOCKED_SUFFIXES = {".pyc", ".pyo", ".xls", ".xlsx", ".xlsm", ".sqlite", ".sqlite3", ".db", ".log", ".token", ".key", ".pem"}
 
