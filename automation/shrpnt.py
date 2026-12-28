@@ -34,18 +34,33 @@ def _url_valida(page) -> bool:
 
 def _aguardar_url_valida(page, timeout: float) -> None:
     limite = time.monotonic() + timeout
+    ultimo_aviso = 0.0
     while time.monotonic() < limite:
         if page.is_closed():
-            raise RuntimeError("A aba do SharePoint foi fechada.")
+            raise RuntimeError("A aba do SharePoint foi fechada durante a autenticação.")
         if _url_valida(page):
             try:
                 estado = page.evaluate("() => document.readyState")
                 if estado in ("interactive", "complete"):
+                    log.info("SESSÃO DO SHAREPOINT IDENTIFICADA APÓS AUTENTICAÇÃO.")
                     return
             except Exception:
                 pass
+        agora = time.monotonic()
+        if agora - ultimo_aviso >= 15.0:
+            ultimo_aviso = agora
+            try:
+                host = (page.url or "").split("/", 3)[2]
+            except Exception:
+                host = "indisponível"
+            restante = max(0, int(limite - agora))
+            log.info(
+                "AGUARDANDO LOGIN DO SHAREPOINT. Conclua a autenticação na aba aberta. Host=%s | tempo restante=%ss",
+                host, restante,
+            )
+            emitir_progresso(20, "Conclua o login do SharePoint na aba aberta. A automação continuará automaticamente.")
         time.sleep(0.5)
-    raise TimeoutError("SESSÃO DO SHAREPOINT NÃO IDENTIFICADA (LOGIN NÃO CONCLUÍDO).")
+    raise TimeoutError("SESSÃO DO SHAREPOINT NÃO IDENTIFICADA (LOGIN NÃO CONCLUÍDO EM 240s).")
 
 
 def _localizar_visivel(page, seletor: str, timeout: float, exigir_ativo: bool = False):
