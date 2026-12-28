@@ -410,9 +410,20 @@ def _painel_aberto(porta_cdp, porta_painel):
 
 
 def _supervisionar_painel(servidor, edge, perfil_em_uso, registrar, intervalo=1, tolerancia=5):
-    """Encerra o servidor quando a aba do painel é fechada (após operações em curso)."""
+    """Encerra o servidor quando o painel fecha, sem matar automações já iniciadas."""
     ausente_desde = None
     desconectado_desde = None
+    aviso_operacao_ativa = False
+
+    def operacao_ativa():
+        try:
+            from core.tasks import tem_tarefa_ativa
+            return tem_tarefa_ativa()
+        except Exception:
+            # Em caso de falha ao consultar tarefas, prioriza manter o servidor
+            # ativo; não encerra processos de automação por uma dúvida de estado.
+            return True
+
     while True:
         time.sleep(intervalo)
         porta_cdp = edge.status().get("porta_cdp")
@@ -427,17 +438,31 @@ def _supervisionar_painel(servidor, edge, perfil_em_uso, registrar, intervalo=1,
             if desconectado_desde is None:
                 desconectado_desde = agora
             elif agora - desconectado_desde >= tolerancia:
-                if not perfil_em_uso():
+                if operacao_ativa():
+                    if not aviso_operacao_ativa:
+                        registrar("PAINEL/EDGE NÃO DETECTADO, MAS HÁ AUTOMAÇÃO EM EXECUÇÃO. Mantendo o servidor até a tarefa terminar.")
+                        aviso_operacao_ativa = True
+                    desconectado_desde = agora
+                elif not perfil_em_uso():
                     break
-                desconectado_desde = agora
+                else:
+                    desconectado_desde = agora
             continue
+
         if aberto:
             ausente_desde = None
+            aviso_operacao_ativa = False
         elif ausente_desde is None:
             ausente_desde = time.monotonic()
         elif time.monotonic() - ausente_desde >= tolerancia:
-            break
-    registrar(f"PAINEL FECHADO NA PORTA {servidor.server_port}. Aguardando operações em curso.")
+            if operacao_ativa():
+                if not aviso_operacao_ativa:
+                    registrar("PAINEL FECHADO/INDISPONÍVEL, MAS HÁ AUTOMAÇÃO EM EXECUÇÃO. Mantendo o servidor até a tarefa terminar.")
+                    aviso_operacao_ativa = True
+            else:
+                break
+
+    registrar(f"PAINEL FECHADO NA PORTA {servidor.server_port}. Todas as automações foram concluídas; encerrando servidor.")
     servidor.shutdown()
 
 
