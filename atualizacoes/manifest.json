@@ -1,6 +1,6 @@
 {
-  "version": "4.0.3",
-  "published_at": "2026-12-28T17:49:48+00:00",
+  "version": "4.0.4",
+  "published_at": "2026-12-28T17:50:52+00:00",
   "notes": [
     "Atualização automática de arquivos do aplicativo"
   ],
@@ -98,8 +98,8 @@
     {
       "path": "automation/shrpnt.py",
       "source": "automation/shrpnt.py",
-      "sha256": "a1e0301bd9865092ca2bc6fba98c6d692dcc4b779314eca7509f4c78e6804084",
-      "size": 7323
+      "sha256": "1eb31e74fde7281e2f337997910cda6f97b009f9a67dab92e20f817573b2f7ba",
+      "size": 8081
     },
     {
       "path": "automation/zps0001.py",
