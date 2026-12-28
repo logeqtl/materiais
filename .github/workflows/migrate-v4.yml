@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "SOLICITACAO_MATERIAIS_LITE_4.0.1_MIGRACAO.zip"
+      - ".github/workflows/migrate-v4.yml"
 
 permissions:
   contents: write
@@ -42,11 +43,21 @@ jobs:
               raise SystemExit("Pacote de migração não encontrado.")
 
           preservados = {}
-          for rel in (
+          # Preserva as configurações já instaladas de Actions durante a troca
+          # do aplicativo. Os workflows obsoletos serão removidos pela conexão
+          # administrativa depois que a migração do conteúdo for publicada.
+          arquivos_preservados = {
               "dados/materiais.csv",
               "atualizacoes/base-materiais.json",
-              ".github/workflows/publicar-base-materiais.yml",
-          ):
+          }
+          lista_workflows = subprocess.run(
+              ["git", "ls-files", "-z", ".github/workflows"], cwd=root,
+              check=True, stdout=subprocess.PIPE,
+          ).stdout
+          arquivos_preservados.update(
+              item.decode("utf-8") for item in lista_workflows.split(b"\\0") if item
+          )
+          for rel in sorted(arquivos_preservados):
               r = subprocess.run(
                   ["git", "show", f"HEAD:{rel}"], cwd=root,
                   stdout=subprocess.PIPE, stderr=subprocess.PIPE,
