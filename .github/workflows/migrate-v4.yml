@@ -55,7 +55,7 @@ jobs:
               check=True, stdout=subprocess.PIPE,
           ).stdout
           arquivos_preservados.update(
-              item.decode("utf-8") for item in lista_workflows.split(b"\\0") if item
+              item.decode("utf-8") for item in lista_workflows.split(bytes([0])) if item
           )
           for rel in sorted(arquivos_preservados):
               r = subprocess.run(
