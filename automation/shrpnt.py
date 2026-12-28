@@ -105,18 +105,16 @@ def _clicar(item) -> None:
 def _pesquisar(page) -> None:
     _, campo = _localizar_visivel(page, ID_PESQUISA, 45, exigir_ativo=True)
     _clicar(campo)
-    try:
-        campo.fill("", timeout=3000)
-    except Exception:
-        pass
-    try:
-        campo.press("Control+A", timeout=1500)
-        campo.press("Backspace", timeout=1500)
-        campo.press_sequentially(VALOR_PESQUISA, delay=40, timeout=8000)
-        campo.press("Enter", timeout=1500)
-    except Exception:
-        campo.fill(VALOR_PESQUISA, timeout=3000)
-        campo.press("Enter", timeout=1500)
+
+    # fill() define o conteúdo inteiro em uma única operação do Playwright,
+    # sem simular a digitação caractere por caractere.
+    campo.fill(VALOR_PESQUISA, timeout=5000)
+    valor_preenchido = campo.evaluate("el => el.value ?? el.textContent ?? ''")
+    if str(valor_preenchido).strip() != VALOR_PESQUISA.strip():
+        raise RuntimeError("O campo de pesquisa do SharePoint não recebeu o valor completo.")
+
+    log.info("PESQUISA PREENCHIDA EM UMA ÚNICA OPERAÇÃO.")
+    campo.press("Enter", timeout=2000)
     log.info("PESQUISA CONFIRMADA COM ENTER.")
     page.wait_for_timeout(2000)
 
@@ -198,10 +196,9 @@ def main(task_id: str, arquivo_json: str) -> dict:
                 "url": page.url,
             }
         finally:
-            try:
-                page.close()
-            except Exception:
-                pass
+            # A aba do SharePoint deve permanecer aberta para conferência do usuário.
+            # edge_context preserva o contexto quando conectado ao Edge já existente.
+            log.info("ABA DO SHAREPOINT MANTIDA ABERTA APÓS O FLUXO.")
 
 
 if __name__ == "__main__":
