@@ -1,8 +1,10 @@
 {
-  "version": "4.0.4",
-  "published_at": "2026-12-28T17:50:52+00:00",
+  "version": "4.0.2",
+  "published_at": "2026-12-28T18:05:00+00:00",
   "notes": [
-    "Atualização automática de arquivos do aplicativo"
+    "Correção do fluxo SHRPNT mantendo a versão 4.0.2.",
+    "O valor da pesquisa é preenchido em uma única operação; a aba do SharePoint permanece aberta ao finalizar.",
+    "O servidor aguarda a conclusão de automações em andamento antes de encerrar."
   ],
   "files": [
     {
@@ -98,8 +100,8 @@
     {
       "path": "automation/shrpnt.py",
       "source": "automation/shrpnt.py",
-      "sha256": "1eb31e74fde7281e2f337997910cda6f97b009f9a67dab92e20f817573b2f7ba",
-      "size": 8081
+      "sha256": "5cd8b5e0c7d799446a37ccf38e492312b33ea56ef910b85b34e61b5ac90429a8",
+      "size": 8341
     },
     {
       "path": "automation/zps0001.py",
