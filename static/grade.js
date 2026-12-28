@@ -644,7 +644,13 @@ function aplicarFiltrosTabela() {
         if (!bateuCor) continue;
 
         // FILTRO RÁPIDO POR STATUS (pílulas da tabela / painel Status das Demandas)
-        if (filtroStatusRapido && moduloAtivo === "SHRPNT" && idxStatus !== -1 && classificarStatus(linha[idxStatus]) !== filtroStatusRapido) continue;
+        if (filtroStatusRapido && moduloAtivo === "SHRPNT" && idxStatus !== -1) {
+            const statusAtual = classificarStatus(linha[idxStatus]);
+            const correspondeStatus = filtroStatusRapido === "ag"
+                ? (statusAtual === "ag" || statusAtual === "partial")
+                : statusAtual === filtroStatusRapido;
+            if (!correspondeStatus) continue;
+        }
 
         exibidas++;
         var isParcial = parciais[r] === true;

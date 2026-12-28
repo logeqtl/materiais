@@ -1,33 +1,8 @@
-# Publicar atualizações do SOLICITAÇÃO DE MATERIAIS
+# Publicação de atualizações
 
-## O que você precisa fazer
+1. Faça alterações nos diretórios `api/`, `automation/`, `core/`, `config/`, `json/`, `static/` ou `templates/`, ou nos arquivos de inicialização permitidos da raiz.
+2. Envie o commit para a branch `main`.
+3. O workflow **Atualizar manifesto automaticamente** calcula os hashes SHA-256, incrementa a versão PATCH e publica `atualizacoes/manifest.json`.
+4. Depois que o workflow terminar com sucesso, os computadores identificam os arquivos alterados e oferecem a atualização incremental.
 
-1. Abra https://github.com/logeqtl/materiais
-2. Envie os arquivos novos ou substitua os modificados nas pastas certas:
-   - `modulos/`: módulos Flask do aplicativo.
-   - `py/`: automações e scripts Python, exceto `mro.py`.
-   - `static/`: JavaScript e CSS.
-   - `templates/`: páginas HTML.
-3. Faça o commit diretamente na branch `main`.
-
-**Pronto. Não abra CMD, não execute Python e não edite `atualizacoes/manifest.json`.**
-
-## O que o GitHub fará sozinho
-
-- Detecta o envio de arquivos do aplicativo.
-- Calcula os hashes SHA-256.
-- Aumenta automaticamente a versão PATCH (ex.: 1.0.1 para 1.0.2).
-- Atualiza o manifesto completo em `atualizacoes/manifest.json`.
-- Publica a versão para o atualizador consultar.
-
-Acompanhe em **Actions** no GitHub. Aguarde a execução **Atualizar manifesto automaticamente** terminar com sucesso. Se falhar, a atualização não deve ser considerada publicada.
-
-## Depois da publicação
-
-Os computadores identificam os arquivos diferentes e mostram a notificação no botão ATUALIZAR. Cada usuário escolhe quando instalar. O sistema baixa somente os arquivos necessários, faz backup dos substituídos e tenta reverter em caso de falha.
-
-Não é necessário criar um ZIP nem uma Release para as atualizações seguintes.
-
-## Arquivos que não devem ser enviados
-
-Não publicar dados locais, históricos, planilhas, bancos SQLite, logs, backups, credenciais, configurações pessoais nem `py/mro.py`.
+Não edite manualmente `atualizacoes/manifest.json`. Não publique planilhas operacionais, logs, históricos, backups, credenciais ou arquivos locais. A base `dados/materiais.csv` é publicada pelo workflow próprio da base de materiais.

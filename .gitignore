@@ -1,30 +1,38 @@
-# Python
+# Python / temporários
 __pycache__/
 *.py[cod]
 *$py.class
+*.tmp
+*.bak
+Thumbs.db
+desktop.ini
 
-# Dados operacionais locais
-dados/
-json/
-historico/
-atd/
-iqy/
-log/
-backups/
-backup/
+# Dados e arquivos operacionais locais
+dados/*
+!dados/
+!dados/materiais.csv
+*.xls
+*.xlsx
+*.xlsm
 *.sqlite
 *.sqlite3
 *.db
 *.db-wal
 *.db-shm
-*.csv
-*.xlsx
-*.xls
-*.xlsm
 *.log
-TEMP.xlsx
+log/
+atd/
+iqy/
+historico/
+backup/
+backups/
+dist/
+build/
+.venv/
+venv/
+node_modules/
 
-# Segredos e credenciais
+# Segredos / credenciais
 .env
 .env.*
 *.token
@@ -32,14 +40,3 @@ TEMP.xlsx
 *.pem
 credentials.json
 token.json
-
-# Arquivos temporários do Windows
-Thumbs.db
-desktop.ini
-*.tmp
-*.bak
-
-# Distribuir somente a base oficial de materiais; demais CSVs continuam locais
-!dados/
-dados/*
-!dados/materiais.csv

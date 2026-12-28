@@ -6,7 +6,7 @@ cd /d "%~dp0"
 
  echo.
 echo ============================================================
-echo       INSTALADOR - SOLICITACAO MATERIAIS V1.6.30 PLAYWRIGHT
+echo       INSTALADOR - SOLICITACAO MATERIAIS V2 PLAYWRIGHT
 echo ============================================================
 echo.
 
@@ -117,7 +117,7 @@ if errorlevel 1 (
 :: 4. INSTALAR SOMENTE DEPENDENCIAS AUSENTES
  echo.
 echo [4/5] VERIFICANDO DEPENDENCIAS DO PROJETO...
-"%PYTHON_EXE%" -c "import importlib.util,subprocess,sys; deps=[('flask','Flask'),('flask_cors','flask-cors'),('openpyxl','openpyxl'),('playwright','playwright'),('win32com','pywin32'),('pythoncom','pywin32')]; missing=[]; [print('[OK] '+pkg+' ja instalado.') if importlib.util.find_spec(mod) else (print('[FALTA] '+pkg), missing.append(pkg)) for mod,pkg in deps]; packages=list(dict.fromkeys(missing)); print('\nInstalando: '+', '.join(packages)) if packages else print('\nTodas as dependencias ja estao instaladas.'); sys.exit(subprocess.call([sys.executable,'-m','pip','install',*packages]) if packages else 0)"
+"%PYTHON_EXE%" -c "import importlib.util,subprocess,sys; deps=[('flask','Flask'),('flask_cors','flask-cors'),('openpyxl','openpyxl'),('playwright','playwright'),('yaml','pyyaml')]; missing=[]; [print('[OK] '+pkg+' ja instalado.') if importlib.util.find_spec(mod) else (print('[FALTA] '+pkg), missing.append(pkg)) for mod,pkg in deps]; packages=list(dict.fromkeys(missing)); print('\nInstalando: '+', '.join(packages)) if packages else print('\nTodas as dependencias ja estao instaladas.'); sys.exit(subprocess.call([sys.executable,'-m','pip','install',*packages]) if packages else 0)"
 if errorlevel 1 (
   echo [ERRO] Falha ao instalar uma ou mais dependencias.
   goto :FALHA
@@ -131,7 +131,6 @@ if errorlevel 1 (
 :: PASTAS DE EXECUCAO
 if not exist "log" mkdir "log"
 if not exist "atd" mkdir "atd"
-if not exist "txt" mkdir "txt"
 
 
 :: 5. CRIAR ATALHO NA AREA DE TRABALHO

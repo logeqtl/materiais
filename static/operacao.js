@@ -26,6 +26,7 @@ const filtrosCorPorModulo = lerObjetoLocal('solicitacao_filtros_cor_v2');
 const escaparHTML = esc;
 const nomesModulos = {MB52:'Estoque MB52', CN52N:'Componentes CN52N', ZMM:'Relatórios ZMM', AJUSTES:'AJUSTES RESERVA'};
 let revisao = '', ultimaEscrita = Promise.resolve(), operacoes = 0;
+let tarefaAtivaId = null;
 let cadastrosSHRPNT = {empreiteiras:[],regionais_parceiras:[]};
 let configAjustesReserva = null;
 let ajustesQtdAtiva = false;
@@ -66,44 +67,102 @@ function requisicaoEdicao(url, opcoes) {
   ultimaEscrita=operacao.catch(()=>{});
   return operacao;
 }
-const rotasCancelaveis=new Set(['/mb52_fiori','/cn52n_fiori','/analise_saldo_livre','/analise_saldo_pep','/shrpnt/enviar','/ajustes_reserva/ajustar','/atualizar_onedrive','/fila/importar']);
-let pedidoAtivo=null, cancelamentoConfirmado=false;
-$('#waitCancel').onclick=async()=>{
-  const pedido=pedidoAtivo;
-  if(!pedido || pedido.cancelando)return;
-  pedido.cancelando=true; $('#waitCancel').disabled=true;
+function mostrarCancelarTarefa(taskId) {
+  tarefaAtivaId = taskId;
+  const botao = document.getElementById('waitCancel');
+  if (!botao) return;
+  botao.hidden = false;
+  botao.disabled = false;
+  botao.title = 'Encerrar o processo em execução';
+}
+function limparCancelarTarefa() {
+  tarefaAtivaId = null;
+  const botao = document.getElementById('waitCancel');
+  if (!botao) return;
+  botao.hidden = true;
+  botao.disabled = false;
+  botao.title = 'Encerrar o processo em execução';
+}
+async function aguardarTarefa(taskId) {
+  mostrarCancelarTarefa(taskId);
   try {
-    const resposta=await fetch('/__local/cancelar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:pedido.id})});
-    if(!resposta.ok)throw new Error('Não foi possível solicitar o cancelamento.');
-    const r=await resposta.json();
-    if(pedidoAtivo===pedido && r.ativo)$('#waitTitle').textContent='Cancelando…';
-    else if(pedidoAtivo===pedido){pedido.cancelando=false;$('#waitCancel').disabled=false;}
-  }catch(e){if(pedidoAtivo===pedido){pedido.cancelando=false;$('#waitCancel').disabled=false;toast('Falha ao cancelar',e.message);}}
-};
+    for (;;) {
+      const resposta = await fetch('/task/' + encodeURIComponent(taskId), {cache: 'no-store'});
+      let dados = null;
+      try { dados = await resposta.json(); } catch (_) {}
+      if (!resposta.ok || !dados) {
+        throw new Error((dados && dados.erro) || 'Não foi possível consultar o andamento da tarefa.');
+      }
+      const estado = String(dados.status || '').toLowerCase();
+      if (estado === 'done') {
+        const resultado = dados.resultado && typeof dados.resultado === 'object' ? dados.resultado : {};
+        if (resultado.ok === false || resultado.erro) {
+          throw new Error(resultado.erro || 'Falha ao executar a operação.');
+        }
+        return resultado;
+      }
+      if (estado === 'error' || estado === 'cancelled') {
+        const resultado = dados.resultado && typeof dados.resultado === 'object' ? dados.resultado : {};
+        throw new Error(dados.erro || resultado.erro || (estado === 'cancelled'
+          ? 'Processo encerrado pelo usuário.' : 'Falha ao executar a operação.'));
+      }
+      if (typeof dados.mensagem === 'string' && dados.mensagem && dados.mensagem !== 'Cancelado') {
+        const titulo = document.getElementById('waitTitle');
+        if (titulo) titulo.textContent = dados.mensagem;
+      }
+      await new Promise(resolver => setTimeout(resolver, 700));
+    }
+  } finally {
+    if (tarefaAtivaId === taskId) limparCancelarTarefa();
+  }
+}
 async function api(url, dados) {
-  if(cancelamentoConfirmado)throw Object.assign(new Error('Processamento cancelado.'),{cancelado:true});
-  const pedido=operacoes && dados!==undefined && rotasCancelaveis.has(url)?{id:crypto.randomUUID(),cancelando:false}:null;
-  if(pedido){pedidoAtivo=pedido;$('#waitCancel').hidden=false;$('#waitCancel').disabled=false;}
-  try {
   const resposta=dados===undefined ? await fetch(url,{cache:'no-store'}) :
-    await requisicaoEdicao(url,{method:'POST',headers:{'Content-Type':'application/json',...(pedido?{'X-Operacao':pedido.id}:{})},body:JSON.stringify(dados)});
+    await requisicaoEdicao(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(dados)});
   if (!(resposta.headers.get('content-type')||'').includes('application/json'))
     throw new Error('O servidor não conseguiu concluir a operação. Confira a janela do servidor.');
   const resultado=await resposta.json();
-  if(resultado.cancelado){cancelamentoConfirmado=true;throw Object.assign(new Error(resultado.erro),{cancelado:true});}
+  if (resposta.status===202 && resultado && resultado.task_id) {
+    return await aguardarTarefa(resultado.task_id);
+  }
   if (!resposta.ok) throw new Error(resultado.erro || 'Falha ao executar a operação.');
   return resultado;
-  } finally {if(pedidoAtivo===pedido && pedido){pedidoAtivo=null;$('#waitCancel').hidden=true;}}
 }
 async function executar(titulo, fn) {
   if (operacoes) return;
   operacoes++;
-  cancelamentoConfirmado=false;
   $('#waitTitle').textContent=titulo;
+  limparCancelarTarefa();
   $('#waitOverlay').hidden=false;
   try { return await fn(); }
-  catch (erro) { if(erro.cancelado){cancelamentoConfirmado=false;try{await lerEstado();if(painelTabela())mostrarTabela();}catch(_){}toast("Processamento cancelado","Confira eventuais alterações já realizadas no SAP ou SharePoint.");}else notificarErro(titulo, erro.message); }
-  finally { operacoes--; cancelamentoConfirmado=false; $('#waitCancel').hidden=true; $('#waitOverlay').hidden=true; }
+  catch (erro) { notificarErro(titulo, erro.message); }
+  finally { limparCancelarTarefa(); operacoes--; $('#waitOverlay').hidden=true; }
+}
+const botaoCancelarEspera = document.getElementById('waitCancel');
+if (botaoCancelarEspera) {
+  botaoCancelarEspera.addEventListener('click', async () => {
+    const taskId = tarefaAtivaId;
+    if (!taskId || botaoCancelarEspera.disabled) return;
+    botaoCancelarEspera.disabled = true;
+    const titulo = document.getElementById('waitTitle');
+    const tituloAnterior = titulo ? titulo.textContent : '';
+    if (titulo) titulo.textContent = 'Encerrando o processo...';
+    try {
+      const resposta = await fetch('/task/' + encodeURIComponent(taskId) + '/cancelar', {method: 'POST'});
+      const dados = await resposta.json().catch(() => ({}));
+      if (!resposta.ok || dados.ok === false) {
+        if (tarefaAtivaId === taskId) {
+          botaoCancelarEspera.disabled = false;
+          if (titulo) titulo.textContent = tituloAnterior;
+        }
+      }
+    } catch (_) {
+      if (tarefaAtivaId === taskId) {
+        botaoCancelarEspera.disabled = false;
+        if (titulo) titulo.textContent = tituloAnterior;
+      }
+    }
+  });
 }
 async function lerEstado() {
   const res=await fetch('/atendimento/estado',{cache:'no-store'});
@@ -150,7 +209,7 @@ function renderSave() {
   const total=linhasPreenchidasSHRPNT().length,btn=$('#btnSave');
   btn.disabled=!total||S.saving;
   btn.classList.toggle('saved',!!S.savedAt&&!S.dirty);
-  btn.dataset.tip='SALVAR';
+  btn.dataset.tip='SALVAR SOLICITAÇÃO';
   $('#nbDirty').classList.toggle('show',S.dirty);
 }
 async function salvarHistoricoCompleto(){
@@ -165,27 +224,7 @@ async function salvarHistoricoCompleto(){
     await carregarHistorico();renderHstat();
   });
 }
-function colunaValidouVisiveis(){
-  return (bancoAbas.SHRPNT?.cabecalhos||[]).findIndex(c=>normalizar(c).replace(/[^A-Z0-9]/g,'')==='VALIDOU');
-}
-async function validarLinhasVisiveis(){
-  if(cur!=='shrpnt'||moduloAtivo!=='SHRPNT'||operacoes)return;
-  const d=bancoAbas.SHRPNT, coluna=colunaValidouVisiveis();
-  if(coluna<0)return;
-  const linhas=indicesVisiveis().filter(i=>d.linhas[i]&&normalizar(d.linhas[i][coluna])!=='SIM');
-  if(!linhas.length)return;
-  await executar('Validando linhas visíveis…',async()=>{
-    const res=await api('/editar_celulas',{modulo:'SHRPNT',validar_visiveis:true,alteracoes:linhas.map(linha=>({linha,coluna,valor:'SIM'}))});
-    for(const item of res.alteracoes)d.linhas[item.linha][item.coluna]=item.valor;
-    edicaoAplicada(d,false);
-    aplicarFiltrosTabela();
-    toast('Validação concluída',fmt(res.total)+' linhas atualizadas.');
-  });
-}
 function atualizarFiltroVisivel(){
-  const btn=$('#btnValidarVisiveis'), coluna=colunaValidouVisiveis();
-  btn.hidden=cur!=='shrpnt'||moduloAtivo!=='SHRPNT';
-  btn.disabled=btn.hidden||coluna<0||!indicesVisiveis().some(i=>bancoAbas.SHRPNT?.linhas?.[i]&&normalizar(bancoAbas.SHRPNT.linhas[i][coluna])!=='SIM');
   const filtrosLista=filtrosListaPorModulo[moduloAtivo]||{};
   const ativo=$('#q').value || filtroStatusRapido || Object.keys(filtrosLista).some(k=>(filtrosLista[k]||[]).length) || Object.keys(filtrosCorPorModulo[moduloAtivo]||{}).length;
   $('#clearFilters').hidden=!ativo; $('#btnCF').classList.toggle('on',!!ativo);
@@ -208,7 +247,7 @@ function mostrarTabela() {
   let painelFechado=false;
   if(principal){try{painelFechado=localStorage.getItem(CHAVE_PAINEL_VALIDAR)==='0'}catch{}}
   painelRecolhido(painelFechado,false);
-  $('#btnSave').hidden=!principal; $('#btnSend').hidden=!principal; $('#btnAjustar').hidden=cur!=='AJUSTES'; if($('#btnImport'))$('#btnImport').hidden=true; $('#btnSync').hidden=true;
+  $('#btnSave').hidden=!principal; $('#btnSend').hidden=!principal; $('#btnMarkValid').hidden=!principal; $('#btnAjustar').hidden=cur!=='AJUSTES'; if($('#btnImport'))$('#btnImport').hidden=true; $('#btnSync').hidden=true;
   $('#btnSap').hidden=!principal&&!['MB52','CN52N'].includes(cur);
   $('#btnSaldo').hidden=!principal&&cur!=='MB52';
   $('#areaBtn').disabled=!principal;
@@ -559,7 +598,6 @@ async function analisarSaldoLivreAutomatico(){
     toast('Saldo livre analisado',fmt(resumo.atendidas ?? resumo.encaminhadas ?? 0)+' atendidas · '+fmt(resumo.parciais||0)+' parciais · '+fmt(resumo.sem_saldo||0)+' sem saldo');
     return true;
   } catch(erroSaldo) {
-    if(erroSaldo.cancelado)throw erroSaldo;
     // A extração MB52 já concluiu: a falha de análise não deve desfazer a busca.
     console.warn('MB52 concluída, mas a análise automática de SALDO LIVRE não foi executada:',erroSaldo);
     toast('MB52 concluída','Não foi possível analisar SALDO LIVRE: '+erroSaldo.message);
@@ -572,9 +610,10 @@ function abrirSAP(padrao='CN52N'){
   dialogo('Executar no SAP','<div class="sap-launchers">'+['MB52','CN52N'].map(k=>'<button type="button" data-sap="'+k+'" class="sap-launcher'+(k===padrao?' is-current':'')+'"><span class="sap-launcher-icon">'+ic(icones[k],'l')+'</span><span class="sap-launcher-label">'+k+'</span></button>').join('')+'</div>');
   $$('[data-sap]').forEach(b=>b.onclick=()=>{
     const k=b.dataset.sap;$('#operation').close();executar('Executando '+k+' no SAP…',async()=>{
-      const d=await api(k==='CN52N'?'/cn52n_fiori':'/mb52_fiori',{resumo_apenas:true});
-      if(k==='MB52' && await analisarSaldoLivreAutomatico()) return;
+      const d=await api(k==='CN52N'?'/cn52n_fiori':'/mb52_fiori',{});
       await lerEstado();mostrarPagina(k==='CN52N'?'shrpnt':'MB52');toast(k+' concluída',fmt(d.total)+' linhas');
+      // A extração MB52 segue diretamente para SALDO LIVRE, sem abrir o seletor SALDO LIVRE / SALDO PEP.
+      if(k==='MB52') await analisarSaldoLivreAutomatico();
     });
   });
 }
@@ -639,7 +678,7 @@ async function executarAjusteReserva(){
     toast('Sem linhas para ajustar','Transfira ou adicione linhas em AJUSTES RESERVA antes de continuar.');
     return;
   }
-  await executar('Atualizando ajustes.xlsx…',async()=>{
+  await executar('Atualizando ajustes.xls…',async()=>{
     const resultado=await api('/ajustes_reserva/ajustar',{});
     toast('Comando ZPS0001 acionado',
       `${resultado.total} linhas gravadas. Confira a mensagem de retorno na aba SAP.`);
@@ -660,12 +699,45 @@ async function limparModulo(){
     toast('Dados limpos',moduloAtivo+' foi limpo.');
   });
 }
+async function marcarLinhasVisiveisValidadas(){
+  const d=bancoAbas.SHRPNT;
+  if(!d?.linhas?.length){toast('Não há linhas para validar');return}
+  const idxValidou=d.cabecalhos.findIndex(c=>normalizar(c).replace(/[^A-Z0-9]/g,'')==='VALIDOU');
+  if(idxValidou<0){toast('Coluna não encontrada','Não foi possível localizar VALIDOU? na tabela.');return}
+  const indices=indicesVisiveis().filter(i=>Number.isInteger(i)&&i>=0&&i<d.linhas.length);
+  if(!indices.length){toast('Nenhuma linha visível','Aplique ou remova os filtros e tente novamente.');return}
+  const alteracoes=indices
+    .filter(i=>normalizar(d.linhas[i]?.[idxValidou])!=='SIM')
+    .map(linha=>({linha,coluna:idxValidou,valor:'SIM'}));
+  if(!alteracoes.length){toast('Validação confirmada','Todas as linhas visíveis já estão marcadas como SIM.');return}
+  const botao=$('#btnMarkValid');
+  if(botao)botao.disabled=true;
+  try{
+    const resultado=await api('/shrpnt/confirmar-validacao',{linhas:indices});
+    for(const linha of resultado.linhas||indices){
+      if(d.linhas[linha])d.linhas[linha][idxValidou]='SIM';
+    }
+    aplicarFiltrosTabela();
+    edicaoAplicada(d,false);
+    toast('Validação confirmada',fmt(alteracoes.length)+' linha(s) visível(is) marcada(s) como SIM.');
+  }catch(erro){
+    notificarErro('Falha ao confirmar validação',erro.message);
+  }finally{
+    if(botao)botao.disabled=false;
+  }
+}
+
 async function enviarSHRPNT(){
   const d=bancoAbas.SHRPNT;
   const inicio=d.cabecalhos.findIndex(c=>normalizar(c)==='PEP');
   const fim=d.cabecalhos.findIndex(c=>normalizar(c)==='AREA');
-  if(inicio<0||fim<inicio){toast('Estrutura inválida','Não foi possível localizar PEP e AREA.');return}
-  const linhas=indicesVisiveis().map(i=>(d.linhas[i]||[]).slice(inicio,fim+1))
+  const idxValidou=d.cabecalhos.findIndex(c=>normalizar(c).replace(/[^A-Z0-9]/g,'')==='VALIDOU');
+  if(inicio<0||fim<inicio||idxValidou<inicio||idxValidou>fim){toast('Estrutura inválida','Não foi possível localizar PEP, VALIDOU? e AREA.');return}
+  const indices=indicesVisiveis().filter(i=>Number.isInteger(i)&&i>=0&&i<d.linhas.length);
+  if(!indices.length){toast('Nenhuma linha visível','Aplique ou remova os filtros e tente novamente.');return}
+  const todasValidadas=indices.every(i=>normalizar(d.linhas[i]?.[idxValidou])==='SIM');
+  if(!todasValidadas){toast('CONFIRME VALIDAÇÃO DE TODAS AS LINHAS');return}
+  const linhas=indices.map(i=>(d.linhas[i]||[]).slice(inicio,fim+1))
     .filter(linha=>linha.some(v=>String(v??'').trim()!==''));
   if(!linhas.length){toast('Nenhuma linha visível','Aplique ou remova os filtros e tente novamente.');return}
   await executar('Enviando para o SharePoint…',async()=>{
@@ -694,9 +766,9 @@ $('#btnSap').addEventListener('click',e=>{e.preventDefault();abrirSAP(cur==='MB5
 $('#btnSaldo').addEventListener('click',e=>{e.preventDefault();abrirSaldo()});
 $('#btnSave').addEventListener('click',e=>{e.preventDefault();salvarHistoricoCompleto()});
 $('#btnSend').addEventListener('click',e=>{e.preventDefault();enviarSHRPNT()});
+$('#btnMarkValid').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();marcarLinhasVisiveisValidadas()});
 $('#btnSync').addEventListener('click',e=>{e.preventDefault()});
 $('#btnClear').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();limparModulo()}); $('#btnAjustar').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();executarAjusteReserva()});
-$('#btnValidarVisiveis').addEventListener('click',e=>{e.preventDefault();validarLinhasVisiveis()});
 $('#btnCF').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();limparTodosFiltros()});
 $('#clearFilters').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();limparTodosFiltros()});
 $('#q').oninput=()=>{aplicarFiltrosTabela();atualizarFiltroVisivel()};

@@ -1,0 +1,171 @@
+# Configuração centralizada de URLs, IDs SAP, timeouts e regras de negócio
+# Edite apenas este arquivo para alterar comportamentos de automação
+
+# Perfil do Edge (um por usuário/máquina)
+edge_profile: "C:\\EDGE"
+
+# Servidor Flask
+server:
+  host: "127.0.0.1"
+  port_range: [5001, 5050]
+  cors_origins: ["http://127.0.0.1:*", "http://localhost:*"]
+
+# URLs base do Fiori
+fiori:
+  base_url: "https://fiori-prds4.sap.equatorialenergia.com.br:44383/sap/bc/ui2/flp?sap-client=300&sap-language=PT"
+  shell_prefix: "Shell-startGUI?sap-system=FIORI_MENU&sap-ui2-tcode="
+
+# Transações SAP - IDs dos controles, timeouts, fluxos
+transactions:
+  MB52:
+    tcode: "MB52"
+    timeout_navegacao: 120
+    timeout_execucao: 300
+    ids:
+      material: "M0:46:::1:34"
+      selecao: "M0:46:::1:78"
+      eliminar: "M1:48::btn[16]"
+      transferir: "M1:48::btn[8]"
+      centro: "M0:46:::2:34"
+      deposito: "M0:46:::3:34"
+      selecao_multipla_deposito: "M0:46:::3:78"
+      upload_clipboard: "M1:48::btn[24]"
+      lote: "M0:46:::4:34"
+      opcao: "M0:46:::23:2-buttonin"
+      layout: "M0:46:::24:34"
+      executar: "M0:50::btn[8]"
+      sair: "M0:55::btn[15]"
+      planilha: "M0:48::btn[43]"
+      nome_exportacao: "M1:46:1::1:17"
+      exportar: "M1:48::btn[20]"
+      nome_arquivo: "popupDialogInputField"
+      ok_exportacao: "UpDownDialogChoose"
+    depositos_padrao: ["CD01", "CD03", "CD07"]
+    centro_padrao: "RCG1"
+    layout_padrao: "/LOG_AT"
+    arquivo_saida: "TEMP.xlsx"
+
+  CN52N:
+    tcode: "CN52N"
+    timeout_navegacao: 150
+    timeout_execucao: 360
+    ids:
+      perfil_banco: "M1:46:::0:16"
+      avancar: "M1:50::btn[0]"
+      elemento_pep: "M0:46:::2:78"
+      limpar_selecao: "M1:48::btn[16]"
+      upload_clipboard: "M1:48::btn[24]"
+      confirmar_selecao: "M1:48::btn[8]"
+      campo_projeto: "M0:46:::1:34"
+      campo_ordem: "M0:46:::3:34"
+      campo_material: "M0:46:::5:34"
+      campo_variante: "M0:46:::12:34"
+      executar: "M0:50::btn[8]"
+      menu_exportar: "_MB_EXPORT105"
+      nome_arquivo_exportar: "M1:46:1::1:17"
+      confirmar_exportacao: "M1:48::btn[20]"
+      confirmar_sobrescrita: "UpDownDialogChoose"
+      sair: "M0:55::btn[15]"
+    perfil_banco_padrao: "000000000001"
+    variante_padrao: "/LOG_AT"
+    arquivo_saida: "TEMP.xlsx"
+
+  ZPS0001:
+    tcode: "ZPS0001"
+    timeout_navegacao: 150
+    timeout_execucao: 300
+    ids:
+      opcao: "M0:46:::2:2-buttonin"  # 2. Modificação de Reserva
+      caminho: "M0:46:::5:23"
+      botao_selecionar_arquivo: "ls-inputfieldhelpbutton"
+      carregar: "M0:46:::6:2"
+      confirmar: "M1:46:::4:5"
+    arquivo_padrao: "dados/ajustes.xls"
+
+  SHRPNT:
+    tcode: "SHRPNT"  # SharePoint - usa URL direta
+    timeout_navegacao: 90
+    timeout_execucao: 180
+    urls:
+      lista_at_obras: "https://grupoequatorialenergia.sharepoint.com/sites/SolicitaodeMateriais/Lists/5%20%20Solicitao_Materiais_AT_OBRAS/Aguardando%20Atendimento.aspx"
+    dominio: "grupoequatorialenergia.sharepoint.com"
+    valor_pesquisa: "999999999"
+    ids:
+      pesquisa: "input[role='combobox'][placeholder='Pesquisar nesta lista']"
+      editar_grade: "button[data-id='editInGridView'][data-automationid='gridCommand']"
+      primeira_celula_ordem: "div[role='gridcell'][data-automationid='field-Ordem']"
+
+# Regras de negócio por área
+areas:
+  SUBESTACAO:
+    depositos: ["CD07"]
+    pep_prefixo_go: false
+    recebedor_esperado: "EQTL/EXP AT"
+    lote_esperado: "INVEST"
+    deposito_esperado: "CD07"
+  LD:
+    depositos: ["CD07"]
+    pep_prefixo_go: false
+    recebedor_esperado: "EQTL/EXP AT"
+    lote_esperado: "INVEST"
+    deposito_esperado: "CD07"
+  AUTOMACAO_AT:
+    depositos: ["CD07"]
+    pep_prefixo_go: false
+    recebedor_esperado: "EQTL/AUT"
+    lote_esperado: "INVEST"
+    deposito_esperado: "CD07"
+  MANUTENCAO_AT:
+    depositos: ["CD01", "CD03"]
+    pep_prefixo_go: true
+    recebedor_esperado: "EQTL/MAN AT"
+    centro_wms_no_ponto: true
+    lote_esperado_go: "INVEST"
+    lote_esperado_outros: "DESPESA"
+    deposito_esperado_go: "CD01"
+    deposito_esperado_outros: "CD03"
+  AUT_REGIONAIS:
+    depositos: ["CD01", "CD03"]
+    pep_prefixo_go: true
+    recebedor_esperado: "EQTL/GO"
+    centro_wms_no_ponto: true
+    lote_esperado_go: "INVEST"
+    lote_esperado_outros: "DESPESA"
+    deposito_esperado_go: "CD01"
+    deposito_esperado_outros: "CD03"
+
+# Mapeamento de área do SharePoint para área interna
+area_mapping:
+  "SUBESTACAO": "SUBESTACAO"
+  "LINHAS": "LD"
+  "AUTOMACAO": "AUTOMACAO_AT"
+  "MANUTENCAO": "MANUTENCAO_AT"
+
+# Cabeçalhos esperados no ajustes.xls (modelo tabulado do SAP)
+ajustes_headers:
+  - "NUMERORESERVA"
+  - "ITEMRESERVA"
+  - "QUANTIDADE"
+  - "DEPOSITO"
+  - "LOTE"
+  - "RECEBEDOR"
+  - "PONTODEDESCARGA"
+  - "DATADANECESSIDADE"
+
+# Limites do sistema
+limits:
+  max_linhas_colagem: 50000
+  max_linhas_manual: 10000
+  max_linhas_importacao: 50000
+  max_tamanho_celula: 10000
+  request_timeout: 30
+
+# Logging
+logging:
+  level: "INFO"
+  format: "%(asctime)s | %(levelname)-8s | req=%(request_id)s | %(name)s | %(message)s"
+  datefmt: "%H:%M:%S"
+  files:
+    - "log/servidor.log"
+    - "log/automation.log"
+    - "log/atualizador.log"

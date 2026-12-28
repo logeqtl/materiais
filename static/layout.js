@@ -23,13 +23,13 @@ const AREAS=[
 const MAT=[];
 let HIST=[], cur='shrpnt';
 const REGRAS=['Status','Diag. rede','D/C','Tipo mov.','Permitido mov.','Qtd. reserva','Recebedor','Pt. descarga','Depósito','Lote'];
-const STL={ag:'Aguardando atendimento',en:'Encaminhada - MRO',sa:'Sem saldo',ca:'Cancelado'};
+const STL={ag:'Aguardando análise',en:'Encaminhada - MRO',sa:'Sem saldo',ca:'Cancelado'};
 const STI={ag:'clock',en:'send',sa:'boxx',ca:'ban',partial:'info'};
 
 /* ================= estado da tela VALIDAR ================= */
 const S={stage:0,area:-1,rows:[],filter:'',q:'',cf:{},showCF:false,dirty:false,savedAt:null,saving:false,cnOpen:false,updated:'',sel:-1};
 const hhmm=(d=new Date())=>pad(d.getHours())+':'+pad(d.getMinutes());
-function counts(){const c={t:S.rows.length,en:0,sa:0,ca:0,ag:0};for(const r of S.rows)c[r.st]++;return c}
+function counts(){const c={t:S.rows.length,en:0,sa:0,ca:0,ag:0};for(const r of S.rows){const k=r.st==='partial'?'ag':r.st;if(Object.prototype.hasOwnProperty.call(c,k)&&k!=='t')c[k]++;}return c}
 /* ---------- contagem animada (acelera e assenta) ---------- */
 const shown=new WeakMap();
 function countTo(el,to,dur=1000){

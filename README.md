@@ -1,28 +1,25 @@
 # SOLICITAÇÃO DE MATERIAIS
 
-Repositório oficial do aplicativo SOLICITAÇÃO DE MATERIAIS.
+Aplicativo local para consulta e validação de solicitações de materiais via SAP Fiori.
 
-## Versão atual
+## Versão publicada
 
-- Versão publicada: `1.0.1`
-- Manifesto: [atualizacoes/manifest.json](atualizacoes/manifest.json)
-- Instalação inicial: [Release 1.0.1](https://github.com/logeqtl/materiais/releases/tag/v1.0.1)
+A nova estrutura LITE inicia na versão **4.0.1**. O manifesto incremental está em [`atualizacoes/manifest.json`](atualizacoes/manifest.json).
 
-## Como publicar uma atualização
+## Estrutura
 
-Não é necessário executar comandos nem editar o arquivo JSON.
+- `api/`: rotas e regras de negócio Flask.
+- `automation/`: automações SAP via Playwright.
+- `core/`: estado, configuração, logs e tarefas.
+- `config/`: configuração centralizada SAP.
+- `json/`: cadastros e configurações de referência distribuídas pelo atualizador.
+- `static/` e `templates/`: interface.
+- `dados/materiais.csv`: base oficial de materiais, publicada por fluxo próprio.
+- `atualizador.py`: atualizador incremental transacional.
+- `servidor.py`: servidor local Flask.
 
-1. Envie os arquivos novos e substitua os modificados nas pastas correspondentes: `modulos/`, `py/`, `static/` ou `templates/`.
-2. Faça o commit diretamente na branch `main`.
-3. O GitHub Actions calcula os hashes, aumenta automaticamente a versão e atualiza `atualizacoes/manifest.json`.
-4. Quando a execução terminar com sucesso, a atualização estará disponível para os computadores.
+## Publicação de atualizações
 
-A versão segue o formato MAJOR.MINOR.PATCH. Nas atualizações comuns, o GitHub aumenta automaticamente o último número: por exemplo, `1.0.1` para `1.0.2`.
+As alterações de arquivos do aplicativo enviadas à branch `main` acionam o GitHub Actions. O workflow calcula SHA-256, incrementa automaticamente o PATCH e atualiza o manifesto. Os computadores baixam somente arquivos novos ou modificados.
 
-## Atualização nos computadores
-
-O aplicativo consulta o manifesto e sinaliza quando existem arquivos diferentes. O usuário escolhe quando baixar e instalar. Só os arquivos novos ou modificados são baixados.
-
-## Arquivos locais protegidos
-
-O processo não publica nem substitui dados, históricos, bancos de dados, planilhas, logs, backups, credenciais, configurações pessoais ou `py/mro.py`.
+A base `dados/materiais.csv` possui manifesto separado. Arquivos operacionais, planilhas, logs, históricos, credenciais e backups não são distribuídos.

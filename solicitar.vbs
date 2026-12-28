@@ -58,7 +58,7 @@ If pythonPath = "" Then
     WScript.Quit 1
 End If
 
-scriptPath = fso.BuildPath(fso.BuildPath(base, "py"), "servidor.py")
+scriptPath = fso.BuildPath(base, "servidor.py")
 If Not fso.FileExists(scriptPath) Then
     MsgBox "Arquivo do servidor não encontrado:" & vbCrLf & scriptPath, vbCritical, "Equatorial BI"
     WScript.Quit 1
