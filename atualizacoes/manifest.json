@@ -1,9 +1,8 @@
 {
-  "version": "4.0.2",
-  "published_at": "2026-12-28T14:36:35+00:00",
+  "version": "4.0.3",
+  "published_at": "2026-12-28T17:49:48+00:00",
   "notes": [
-    "Atualização incremental 4.0.2.",
-    "A configuração local config/sap.yaml e o módulo MRO particular são preservados em cada computador."
+    "Atualização automática de arquivos do aplicativo"
   ],
   "files": [
     {
@@ -147,8 +146,8 @@
     {
       "path": "servidor.py",
       "source": "servidor.py",
-      "sha256": "f78871237537fdef44eaa469afa098464e32d836649c46a0b5287679bc2e95ad",
-      "size": 22140
+      "sha256": "c8b49ecfd21e1267a88b61198d79d8b3ba11eaec545483939dc3d5f1e715911f",
+      "size": 23236
     },
     {
       "path": "solicitar.vbs",
