@@ -1,10 +1,16 @@
 {
-  "version": "1.0.10",
-  "published_at": "2026-12-22T17:41:04+00:00",
+  "version": "1.0.11",
+  "published_at": "2026-12-28T14:15:23+00:00",
   "notes": [
     "Atualização automática de arquivos do aplicativo"
   ],
   "files": [
+    {
+      "path": "SOLICITACAO_MATERIAIS_LITE_4.0.1_MIGRACAO.zip",
+      "source": "SOLICITACAO_MATERIAIS_LITE_4.0.1_MIGRACAO.zip",
+      "sha256": "5f8925e307bb7d5e88387eb49aa3255ff28a16bd6c612f9e4984e319d4defe30",
+      "size": 267390
+    },
     {
       "path": "instalar_dependencias.bat",
       "source": "instalar_dependencias.bat",
