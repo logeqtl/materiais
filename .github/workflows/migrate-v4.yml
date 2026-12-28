@@ -1,0 +1,144 @@
+name: Migrar para estrutura LITE 4.0.1
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "atualizacoes/migration/SOLICITACAO_MATERIAIS_LITE_4.0.1.zip.b64"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: migracao-lite-v4-main
+  cancel-in-progress: false
+
+jobs:
+  migrar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obter a versão atual do repositório
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Substituir estrutura antiga pela versão LITE limpa
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          import base64, json, shutil, subprocess, tempfile, zipfile, io
+
+          root = Path.cwd()
+          archive_b64 = root / "atualizacoes" / "migration" / "SOLICITACAO_MATERIAIS_LITE_4.0.1.zip.b64"
+          if not archive_b64.is_file():
+              raise SystemExit("Pacote de migração não encontrado.")
+
+          preserved = {}
+          for rel in (
+              "dados/materiais.csv",
+              "atualizacoes/base-materiais.json",
+              ".github/workflows/publicar-base-materiais.yml",
+          ):
+              result = subprocess.run(
+                  ["git", "show", f"HEAD:{rel}"], cwd=root,
+                  stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+              )
+              if result.returncode == 0:
+                  preserved[rel] = result.stdout
+
+          pacote = base64.b64decode(archive_b64.read_text(encoding="ascii"), validate=True)
+          temp = Path(tempfile.mkdtemp(prefix="lite-v401-"))
+          try:
+              with zipfile.ZipFile(io.BytesIO(pacote)) as z:
+                  for info in z.infolist():
+                      name = info.filename.replace("\\", "/")
+                      p = Path(name)
+                      if p.is_absolute() or ".." in p.parts:
+                          raise SystemExit(f"Caminho inseguro no ZIP: {name}")
+                      if "__pycache__" in p.parts or p.suffix.lower() in {".pyc", ".pyo", ".xls", ".xlsx", ".xlsm"}:
+                          raise SystemExit(f"Arquivo local/compilado indevido no ZIP: {name}")
+                  z.extractall(temp)
+
+              obrigatorios = (
+                  "servidor.py", "atualizador.py", "solicitar.vbs",
+                  "instalar_dependencias.bat", "api/atualizacao.py",
+                  "scripts/publicar_manifesto.py", ".github/workflows/publicar-manifesto.yml",
+                  "config/sap.yaml", "templates/index.html", "atualizador/versao.json",
+              )
+              faltantes = [x for x in obrigatorios if not (temp / x).is_file()]
+              if faltantes:
+                  raise SystemExit("Pacote incompleto: " + ", ".join(faltantes))
+
+              # Substituição integral: diretórios e arquivos antigos deixam de existir no repositório.
+              for item in list(root.iterdir()):
+                  if item.name == ".git":
+                      continue
+                  if item.is_dir(): shutil.rmtree(item)
+                  else: item.unlink()
+              for item in temp.iterdir():
+                  destino = root / item.name
+                  if item.is_dir(): shutil.copytree(item, destino)
+                  else: shutil.copy2(item, destino)
+
+              for rel, dados in preserved.items():
+                  destino = root / rel
+                  destino.parent.mkdir(parents=True, exist_ok=True)
+                  destino.write_bytes(dados)
+
+              for rel in (
+                  "automation/mro.py", "dados/ajustes.xls",
+                  "py/mro.py", "py/servidor.py", "py/atualizador.py",
+              ):
+                  (root / rel).unlink(missing_ok=True)
+              for pasta in root.rglob("__pycache__"):
+                  if pasta.is_dir(): shutil.rmtree(pasta)
+
+              config_text = (root / "config/sap.yaml").read_text(encoding="utf-8")
+              if "mroativa-my.sharepoint.com" in config_text or "  MRO:" in config_text:
+                  raise SystemExit("Configuração particular de MRO ainda existe no pacote.")
+              if not (root / "dados/materiais.csv").is_file():
+                  raise SystemExit("A base oficial dados/materiais.csv não foi preservada.")
+              version = json.loads((root / "atualizador/versao.json").read_text(encoding="utf-8"))
+              if version.get("versao") != "4.0.1":
+                  raise SystemExit("O pacote não está configurado para a versão 4.0.1.")
+
+              subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+              subprocess.run(
+                  ["python", "scripts/publicar_manifesto.py", "4.0.1", "--note", "Migração para a estrutura LITE e início da série 4.0.x."],
+                  cwd=root, check=True,
+              )
+              subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+
+              manifesto = json.loads((root / "atualizacoes/manifest.json").read_text(encoding="utf-8"))
+              if manifesto.get("version") != "4.0.1" or not manifesto.get("files"):
+                  raise SystemExit("Manifesto inicial 4.0.1 inválido.")
+              if any(x["path"].startswith(("py/", "modulos/", "automation/mro.py", "dados/", "migration/")) for x in manifesto["files"]):
+                  raise SystemExit("O manifesto contém caminho antigo ou arquivo local.")
+
+              import py_compile
+              for pasta in ("api", "automation", "core", "scripts"):
+                  for arquivo in (root / pasta).rglob("*.py"):
+                      py_compile.compile(str(arquivo), doraise=True)
+              py_compile.compile(str(root / "servidor.py"), doraise=True)
+              py_compile.compile(str(root / "atualizador.py"), doraise=True)
+              for pasta in root.rglob("__pycache__"):
+                  if pasta.is_dir(): shutil.rmtree(pasta)
+
+              subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+              subprocess.run(["git", "diff", "--cached", "--check"], cwd=root, check=True)
+              subprocess.run(["git", "config", "user.name", "github-actions[bot]"], cwd=root, check=True)
+              subprocess.run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"], cwd=root, check=True)
+              subprocess.run(["git", "commit", "-m", "Migrar estrutura LITE e iniciar versão 4.0.1"], cwd=root, check=True)
+              subprocess.run(["git", "push", "origin", "HEAD:main"], cwd=root, check=True)
+              print(f"Migração publicada: versão {manifesto['version']} com {len(manifesto['files'])} arquivos distribuíveis.")
+          finally:
+              shutil.rmtree(temp, ignore_errors=True)
+          PY
